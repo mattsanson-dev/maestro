@@ -19,6 +19,7 @@ Authentication, teacher profiles, classroom records, attendance, grades, and the
 ### Working application
 
 - Local SQLite database at `data/maestro.db`
+- Hosted Postgres path when `DATABASE_URL` is set
 - Register, email verification, login, logout, password reset, and profile
 - Protected workspace routes
 - Classroom subjects, classes, students, and enrollment
@@ -39,16 +40,19 @@ Authentication, teacher profiles, classroom records, attendance, grades, and the
 - Profile photos and student photos stored under `data/uploads`
 - Login stays on the form when the teacher database cannot be opened, instead of crashing the page
 - Proxy redirects only page visits, so login and logout server actions can finish
+- Local development still uses SQLite when `DATABASE_URL` is unset
+- Hosted Postgres login, sessions, and classroom writes work when `DATABASE_URL` is set
 
 ## Not connected yet
 
 - Supabase cloud database, because no project credentials are configured
-- Hosted production database. The live Vercel site cannot keep the local SQLite file, so cloud login stays unavailable until a real hosted database is connected
+- Live Vercel login still needs `DATABASE_URL` on the project and a deploy of the hosted database code
 - Outgoing email, so verification and reset links appear in the app
 - Payment checkout, so plans cannot be purchased yet
 - OCR, so Maestro Snap saves teacher-reviewed text only
 - Cloud sync / PWA background sync
+- Persistent photo storage on Vercel. Profile and student photos still write to the local filesystem
 
 ## Notes
 
-Missing grades are never treated as zero. Payments and OCR are not simulated. Docker/Supabase is not required for the current local workspace. Authentication is structured around hashed passwords and session cookies so a hosted provider can replace the local store later.
+Missing grades are never treated as zero. Payments and OCR are not simulated. Docker/Supabase is not required for the current local workspace. Authentication is structured around hashed passwords and session cookies so a hosted provider can replace the local store later. The live site cannot keep the local SQLite file, so production login uses hosted Postgres through `DATABASE_URL`.

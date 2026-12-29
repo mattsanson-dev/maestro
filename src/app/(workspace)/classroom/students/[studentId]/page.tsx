@@ -52,16 +52,16 @@ async function StudentProfileContent({
 }) {
   const user = await requireUser();
   const { studentId } = await params;
-  const student = getStudent(user.id, studentId);
+  const student = await getStudent(user.id, studentId);
   if (!student) {
     notFound();
   }
 
-  const classes = listClasses(user.id);
-  const enrolled = listStudentClasses(user.id, student.id);
-  const subjects = listStudentSubjects(user.id, student.id);
-  const performance = listStudentPerformance(user.id, student.id);
-  const attendance = listStudentAttendance(user.id, student.id);
+  const classes = await listClasses(user.id);
+  const enrolled = await listStudentClasses(user.id, student.id);
+  const subjects = await listStudentSubjects(user.id, student.id);
+  const performance = await listStudentPerformance(user.id, student.id);
+  const attendance = await listStudentAttendance(user.id, student.id);
   const scored = performance.filter((item) => item.score !== null);
   const average =
     scored.length > 0

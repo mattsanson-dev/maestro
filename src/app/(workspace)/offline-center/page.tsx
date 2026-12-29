@@ -16,7 +16,7 @@ export default function OfflineCenterPage() {
 
 async function OfflineContent() {
   const user = await requireUser();
-  const counts = localDataCounts(user.id);
+  const counts = await localDataCounts(user.id);
 
   return (
     <div className="grid gap-6">

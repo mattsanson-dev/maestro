@@ -55,7 +55,7 @@ export async function registerAction(
 
   let db;
   try {
-    db = getDb();
+    db = await getDb();
   } catch (error) {
     if (isDatabaseUnavailableError(error)) {
       return { error: DATABASE_UNAVAILABLE_MESSAGE };
@@ -63,9 +63,10 @@ export async function registerAction(
     throw error;
   }
   const email = parsed.data.email.toLowerCase();
-  const existing = db
-    .prepare("SELECT id FROM users WHERE email = ?")
-    .get(email) as { id: string } | undefined;
+  const existing = await db.get<{ id: string }>(
+    "SELECT id FROM users WHERE email = ?",
+    [email],
+  );
 
   if (existing) {
     return { error: "An account with this email already exists." };
@@ -77,24 +78,28 @@ export async function registerAction(
   trialEnds.setDate(trialEnds.getDate() + 14);
   const displayName = parsed.data.fullName.split(" ")[0] ?? parsed.data.fullName;
 
-  db.prepare(
+  await db.run(
     "INSERT INTO users (id, email, password_hash, email_verified, created_at) VALUES (?, ?, ?, 0, ?)",
-  ).run(userId, email, hashPassword(parsed.data.password), createdAt);
-  db.prepare(
+    [userId, email, hashPassword(parsed.data.password), createdAt],
+  );
+  await db.run(
     `INSERT INTO profiles (user_id, full_name, display_name, teacher_code, created_at)
      VALUES (?, ?, ?, ?, ?)`,
-  ).run(userId, parsed.data.fullName, displayName, nextTeacherCode(), createdAt);
-  db.prepare(
+    [userId, parsed.data.fullName, displayName, nextTeacherCode(), createdAt],
+  );
+  await db.run(
     `INSERT INTO subscriptions (user_id, plan, status, trial_ends_at)
      VALUES (?, 'trial', 'pending', ?)`,
-  ).run(userId, trialEnds.toISOString());
+    [userId, trialEnds.toISOString()],
+  );
 
   const token = newId();
   const expires = new Date();
   expires.setDate(expires.getDate() + 2);
-  db.prepare(
+  await db.run(
     "INSERT INTO email_tokens (token, user_id, purpose, expires_at) VALUES (?, ?, 'verify', ?)",
-  ).run(token, userId, expires.toISOString());
+    [token, userId, expires.toISOString()],
+  );
 
   return {
     success:
@@ -106,39 +111,40 @@ export async function registerAction(
 export async function verifyEmailAction(token: string) {
   let db;
   try {
-    db = getDb();
+    db = await getDb();
   } catch (error) {
     if (isDatabaseUnavailableError(error)) {
       return { error: DATABASE_UNAVAILABLE_MESSAGE };
     }
     throw error;
   }
-  const record = db
-    .prepare(
-      "SELECT user_id, expires_at FROM email_tokens WHERE token = ? AND purpose = 'verify'",
-    )
-    .get(token) as { user_id: string; expires_at: string } | undefined;
+  const record = await db.get<{ user_id: string; expires_at: string }>(
+    "SELECT user_id, expires_at FROM email_tokens WHERE token = ? AND purpose = 'verify'",
+    [token],
+  );
 
   if (!record || record.expires_at < nowIso()) {
     return { error: "This verification link is invalid or expired." };
   }
 
-  db.prepare("UPDATE users SET email_verified = 1 WHERE id = ?").run(
+  await db.run("UPDATE users SET email_verified = 1 WHERE id = ?", [
     record.user_id,
-  );
-  db.prepare(
+  ]);
+  await db.run(
     "UPDATE subscriptions SET status = 'trialing', plan = 'trial' WHERE user_id = ?",
-  ).run(record.user_id);
-  db.prepare("DELETE FROM email_tokens WHERE token = ?").run(token);
-  db.prepare(
+    [record.user_id],
+  );
+  await db.run("DELETE FROM email_tokens WHERE token = ?", [token]);
+  await db.run(
     `INSERT INTO notifications (id, user_id, title, body, created_at)
      VALUES (?, ?, ?, ?, ?)`,
-  ).run(
-    newId(),
-    record.user_id,
-    "Welcome to Maestro.Online",
-    "Your 14-day free trial is active. Add your first subject and class to get started.",
-    nowIso(),
+    [
+      newId(),
+      record.user_id,
+      "Welcome to Maestro.Online",
+      "Your 14-day free trial is active. Add your first subject and class to get started.",
+      nowIso(),
+    ],
   );
 
   try {
@@ -167,20 +173,20 @@ export async function loginAction(
 
   let db;
   try {
-    db = getDb();
+    db = await getDb();
   } catch (error) {
     if (isDatabaseUnavailableError(error)) {
       return { error: DATABASE_UNAVAILABLE_MESSAGE };
     }
     throw error;
   }
-  const user = db
-    .prepare(
-      "SELECT id, password_hash, email_verified FROM users WHERE email = ?",
-    )
-    .get(parsed.data.email.toLowerCase()) as
-    | { id: string; password_hash: string; email_verified: number }
-    | undefined;
+  const user = await db.get<{
+    id: string;
+    password_hash: string;
+    email_verified: number;
+  }>("SELECT id, password_hash, email_verified FROM users WHERE email = ?", [
+    parsed.data.email.toLowerCase(),
+  ]);
 
   if (!user || !verifyPassword(parsed.data.password, user.password_hash)) {
     return { error: "Email or password is incorrect." };
@@ -220,16 +226,17 @@ export async function requestPasswordResetAction(
 
   let db;
   try {
-    db = getDb();
+    db = await getDb();
   } catch (error) {
     if (isDatabaseUnavailableError(error)) {
       return { error: DATABASE_UNAVAILABLE_MESSAGE };
     }
     throw error;
   }
-  const user = db
-    .prepare("SELECT id FROM users WHERE email = ?")
-    .get(email) as { id: string } | undefined;
+  const user = await db.get<{ id: string }>(
+    "SELECT id FROM users WHERE email = ?",
+    [email],
+  );
 
   if (!user) {
     return {
@@ -241,9 +248,10 @@ export async function requestPasswordResetAction(
   const token = newId();
   const expires = new Date();
   expires.setHours(expires.getHours() + 2);
-  db.prepare(
+  await db.run(
     "INSERT INTO email_tokens (token, user_id, purpose, expires_at) VALUES (?, ?, 'reset', ?)",
-  ).run(token, user.id, expires.toISOString());
+    [token, user.id, expires.toISOString()],
+  );
 
   return {
     success:
@@ -264,29 +272,28 @@ export async function resetPasswordAction(
 
   let db;
   try {
-    db = getDb();
+    db = await getDb();
   } catch (error) {
     if (isDatabaseUnavailableError(error)) {
       return { error: DATABASE_UNAVAILABLE_MESSAGE };
     }
     throw error;
   }
-  const record = db
-    .prepare(
-      "SELECT user_id, expires_at FROM email_tokens WHERE token = ? AND purpose = 'reset'",
-    )
-    .get(token) as { user_id: string; expires_at: string } | undefined;
+  const record = await db.get<{ user_id: string; expires_at: string }>(
+    "SELECT user_id, expires_at FROM email_tokens WHERE token = ? AND purpose = 'reset'",
+    [token],
+  );
 
   if (!record || record.expires_at < nowIso()) {
     return { error: "This reset link is invalid or expired." };
   }
 
-  db.prepare("UPDATE users SET password_hash = ? WHERE id = ?").run(
+  await db.run("UPDATE users SET password_hash = ? WHERE id = ?", [
     hashPassword(password),
     record.user_id,
-  );
-  db.prepare("DELETE FROM email_tokens WHERE token = ?").run(token);
-  db.prepare("DELETE FROM sessions WHERE user_id = ?").run(record.user_id);
+  ]);
+  await db.run("DELETE FROM email_tokens WHERE token = ?", [token]);
+  await db.run("DELETE FROM sessions WHERE user_id = ?", [record.user_id]);
 
   return { success: "Password updated. You can log in now." };
 }
@@ -306,15 +313,14 @@ export async function updateProfileAction(
     return { error: "Enter your full name and display name." };
   }
 
-  getDb()
-    .prepare(
-      `UPDATE profiles
-       SET full_name = ?, display_name = ?, school = ?, position = ?,
-           teaching_subjects = ?, specialization = ?, grade_levels = ?,
-           contact = ?, timezone = ?
-       WHERE user_id = ?`,
-    )
-    .run(
+  const db = await getDb();
+  await db.run(
+    `UPDATE profiles
+     SET full_name = ?, display_name = ?, school = ?, position = ?,
+         teaching_subjects = ?, specialization = ?, grade_levels = ?,
+         contact = ?, timezone = ?
+     WHERE user_id = ?`,
+    [
       fullName,
       displayName,
       String(formData.get("school") ?? "").trim() || null,
@@ -325,7 +331,8 @@ export async function updateProfileAction(
       String(formData.get("contact") ?? "").trim() || null,
       String(formData.get("timezone") ?? "Asia/Manila"),
       user.id,
-    );
+    ],
+  );
 
   revalidatePath("/profile");
   revalidatePath("/dashboard");
@@ -357,9 +364,11 @@ export async function updateProfilePhotoAction(
     deletePhotoFile(user.photoPath);
   }
 
-  getDb()
-    .prepare("UPDATE profiles SET photo_path = ? WHERE user_id = ?")
-    .run(saved.path, user.id);
+  const db = await getDb();
+  await db.run("UPDATE profiles SET photo_path = ? WHERE user_id = ?", [
+    saved.path,
+    user.id,
+  ]);
   revalidatePath("/profile");
   revalidatePath("/", "layout");
   return { success: "Profile photo saved." };
@@ -372,9 +381,10 @@ export async function removeProfilePhotoAction() {
   }
 
   deletePhotoFile(user.photoPath);
-  getDb()
-    .prepare("UPDATE profiles SET photo_path = NULL WHERE user_id = ?")
-    .run(user.id);
+  const db = await getDb();
+  await db.run("UPDATE profiles SET photo_path = NULL WHERE user_id = ?", [
+    user.id,
+  ]);
   revalidatePath("/profile");
   revalidatePath("/", "layout");
 }

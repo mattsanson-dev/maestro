@@ -21,7 +21,7 @@ export default function NotificationsPage() {
 
 async function NotificationsContent() {
   const user = await requireUser();
-  const notifications = listNotifications(user.id);
+  const notifications = await listNotifications(user.id);
 
   return (
     <div className="grid gap-6">

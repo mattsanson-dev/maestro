@@ -61,16 +61,16 @@ async function ClassroomContent({
 }) {
   const user = await requireUser();
   const filters = await searchParams;
-  const subjects = listSubjects(user.id);
-  const classes = listClasses(user.id);
-  const students = searchStudents(user.id, {
+  const subjects = await listSubjects(user.id);
+  const classes = await listClasses(user.id);
+  const students = await searchStudents(user.id, {
     query: filters.q?.trim() || undefined,
     gradeLevel: filters.grade || undefined,
     section: filters.section || undefined,
     subjectId: filters.subject || undefined,
   });
-  const options = listStudentFilterOptions(user.id);
-  const subjectLinks = listStudentSubjectLinks(user.id);
+  const options = await listStudentFilterOptions(user.id);
+  const subjectLinks = await listStudentSubjectLinks(user.id);
   const subjectsByStudent = new Map<string, string[]>();
   for (const link of subjectLinks) {
     const current = subjectsByStudent.get(link.student_id) ?? [];

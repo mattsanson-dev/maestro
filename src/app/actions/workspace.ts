@@ -34,11 +34,11 @@ export async function createSubjectAction(
     const user = await editor();
     const name = String(formData.get("name") ?? "").trim();
     if (!name) return { error: "Enter a subject name." };
-    getDb()
-      .prepare(
-        "INSERT INTO subjects (id, user_id, name, created_at) VALUES (?, ?, ?, ?)",
-      )
-      .run(newId(), user.id, name, nowIso());
+    const db = await getDb();
+    await db.run(
+      "INSERT INTO subjects (id, user_id, name, created_at) VALUES (?, ?, ?, ?)",
+      [newId(), user.id, name, nowIso()],
+    );
     refresh(["/classroom", "/dashboard"]);
     return { success: "Subject created." };
   } catch (error) {
@@ -48,9 +48,11 @@ export async function createSubjectAction(
 
 export async function archiveSubjectAction(subjectId: string) {
   const user = await editor();
-  getDb()
-    .prepare("UPDATE subjects SET archived = 1 WHERE id = ? AND user_id = ?")
-    .run(subjectId, user.id);
+  const db = await getDb();
+  await db.run(
+    "UPDATE subjects SET archived = 1 WHERE id = ? AND user_id = ?",
+    [subjectId, user.id],
+  );
   refresh(["/classroom"]);
 }
 
@@ -62,12 +64,11 @@ export async function createClassAction(
     const user = await editor();
     const name = String(formData.get("name") ?? "").trim();
     if (!name) return { error: "Enter a class name." };
-    getDb()
-      .prepare(
-        `INSERT INTO classes (id, user_id, subject_id, name, grade_level, school_year, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
+    const db = await getDb();
+    await db.run(
+      `INSERT INTO classes (id, user_id, subject_id, name, grade_level, school_year, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
         newId(),
         user.id,
         String(formData.get("subjectId") ?? "") || null,
@@ -75,7 +76,8 @@ export async function createClassAction(
         String(formData.get("gradeLevel") ?? "").trim() || null,
         String(formData.get("schoolYear") ?? "").trim() || null,
         nowIso(),
-      );
+      ],
+    );
     refresh(["/classroom", "/dashboard"]);
     return { success: "Class created." };
   } catch (error) {
@@ -85,9 +87,11 @@ export async function createClassAction(
 
 export async function archiveClassAction(classId: string) {
   const user = await editor();
-  getDb()
-    .prepare("UPDATE classes SET archived = 1 WHERE id = ? AND user_id = ?")
-    .run(classId, user.id);
+  const db = await getDb();
+  await db.run("UPDATE classes SET archived = 1 WHERE id = ? AND user_id = ?", [
+    classId,
+    user.id,
+  ]);
   refresh(["/classroom"]);
 }
 
@@ -99,19 +103,18 @@ export async function createStudentAction(
     const user = await editor();
     const fullName = String(formData.get("fullName") ?? "").trim();
     if (!fullName) return { error: "Enter the student's full name." };
+    const db = await getDb();
     const studentId = newId();
     const studentCode =
       String(formData.get("studentCode") ?? "").trim() ||
-      nextStudentCode(getDb(), user.id);
-    getDb()
-      .prepare(
-        `INSERT INTO students (
-          id, user_id, student_code, full_name, gender, birthday,
-          guardian_name, guardian_contact, contact, notes, grade_level,
-          section, age, enrollment_date, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
+      (await nextStudentCode(db, user.id));
+    await db.run(
+      `INSERT INTO students (
+        id, user_id, student_code, full_name, gender, birthday,
+        guardian_name, guardian_contact, contact, notes, grade_level,
+        section, age, enrollment_date, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
         studentId,
         user.id,
         studentCode,
@@ -128,16 +131,17 @@ export async function createStudentAction(
         String(formData.get("enrollmentDate") ?? "").trim() ||
           nowIso().slice(0, 10),
         nowIso(),
-      );
+      ],
+    );
 
     const classId = String(formData.get("classId") ?? "");
     if (classId) {
-      getDb()
-        .prepare(
-          `INSERT OR IGNORE INTO student_enrollments (id, user_id, student_id, class_id, created_at)
-           VALUES (?, ?, ?, ?, ?)`,
-        )
-        .run(newId(), user.id, studentId, classId, nowIso());
+      await db.run(
+        `INSERT INTO student_enrollments (id, user_id, student_id, class_id, created_at)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT (student_id, class_id) DO NOTHING`,
+        [newId(), user.id, studentId, classId, nowIso()],
+      );
     }
 
     refresh(["/classroom", "/dashboard"]);
@@ -168,14 +172,13 @@ export async function updateStudentAction(
     const studentId = String(formData.get("studentId") ?? "");
     const fullName = String(formData.get("fullName") ?? "").trim();
     if (!studentId || !fullName) return { error: "Enter the student's full name." };
-    getDb()
-      .prepare(
-        `UPDATE students SET student_code = ?, full_name = ?, gender = ?, birthday = ?,
-         guardian_name = ?, guardian_contact = ?, contact = ?, notes = ?,
-         grade_level = ?, section = ?, age = ?, enrollment_date = ?
-         WHERE id = ? AND user_id = ?`,
-      )
-      .run(
+    const db = await getDb();
+    await db.run(
+      `UPDATE students SET student_code = ?, full_name = ?, gender = ?, birthday = ?,
+       guardian_name = ?, guardian_contact = ?, contact = ?, notes = ?,
+       grade_level = ?, section = ?, age = ?, enrollment_date = ?
+       WHERE id = ? AND user_id = ?`,
+      [
         String(formData.get("studentCode") ?? "").trim() || null,
         fullName,
         String(formData.get("gender") ?? "").trim() || null,
@@ -190,7 +193,8 @@ export async function updateStudentAction(
         String(formData.get("enrollmentDate") ?? "").trim() || null,
         studentId,
         user.id,
-      );
+      ],
+    );
     refresh(["/classroom", `/classroom/students/${studentId}`]);
     return { success: "Student updated." };
   } catch (error) {
@@ -200,25 +204,30 @@ export async function updateStudentAction(
 
 export async function archiveStudentAction(studentId: string) {
   const user = await editor();
-  getDb()
-    .prepare("UPDATE students SET archived = 1 WHERE id = ? AND user_id = ?")
-    .run(studentId, user.id);
+  const db = await getDb();
+  await db.run(
+    "UPDATE students SET archived = 1 WHERE id = ? AND user_id = ?",
+    [studentId, user.id],
+  );
   refresh(["/classroom"]);
 }
 
 export async function deleteStudentAction(studentId: string) {
   const user = await editor();
-  const student = getDb()
-    .prepare("SELECT photo_path FROM students WHERE id = ? AND user_id = ?")
-    .get(studentId, user.id) as { photo_path: string | null } | undefined;
+  const db = await getDb();
+  const student = await db.get<{ photo_path: string | null }>(
+    "SELECT photo_path FROM students WHERE id = ? AND user_id = ?",
+    [studentId, user.id],
+  );
   if (!student) {
     return;
   }
 
   deletePhotoFile(student.photo_path);
-  getDb()
-    .prepare("DELETE FROM students WHERE id = ? AND user_id = ?")
-    .run(studentId, user.id);
+  await db.run("DELETE FROM students WHERE id = ? AND user_id = ?", [
+    studentId,
+    user.id,
+  ]);
   refresh(["/classroom", "/dashboard"]);
   redirect("/classroom");
 }
@@ -230,9 +239,11 @@ export async function updateStudentPhotoAction(
   try {
     const user = await editor();
     const studentId = String(formData.get("studentId") ?? "");
-    const student = getDb()
-      .prepare("SELECT photo_path FROM students WHERE id = ? AND user_id = ?")
-      .get(studentId, user.id) as { photo_path: string | null } | undefined;
+    const db = await getDb();
+    const student = await db.get<{ photo_path: string | null }>(
+      "SELECT photo_path FROM students WHERE id = ? AND user_id = ?",
+      [studentId, user.id],
+    );
     if (!student) {
       return { error: "Student not found." };
     }
@@ -251,9 +262,10 @@ export async function updateStudentPhotoAction(
       deletePhotoFile(student.photo_path);
     }
 
-    getDb()
-      .prepare("UPDATE students SET photo_path = ? WHERE id = ? AND user_id = ?")
-      .run(saved.path, studentId, user.id);
+    await db.run(
+      "UPDATE students SET photo_path = ? WHERE id = ? AND user_id = ?",
+      [saved.path, studentId, user.id],
+    );
     refresh(["/classroom", `/classroom/students/${studentId}`]);
     return { success: "Student photo saved." };
   } catch (error) {
@@ -263,17 +275,20 @@ export async function updateStudentPhotoAction(
 
 export async function removeStudentPhotoAction(studentId: string) {
   const user = await editor();
-  const student = getDb()
-    .prepare("SELECT photo_path FROM students WHERE id = ? AND user_id = ?")
-    .get(studentId, user.id) as { photo_path: string | null } | undefined;
+  const db = await getDb();
+  const student = await db.get<{ photo_path: string | null }>(
+    "SELECT photo_path FROM students WHERE id = ? AND user_id = ?",
+    [studentId, user.id],
+  );
   if (!student) {
     return;
   }
 
   deletePhotoFile(student.photo_path);
-  getDb()
-    .prepare("UPDATE students SET photo_path = NULL WHERE id = ? AND user_id = ?")
-    .run(studentId, user.id);
+  await db.run(
+    "UPDATE students SET photo_path = NULL WHERE id = ? AND user_id = ?",
+    [studentId, user.id],
+  );
   refresh(["/classroom", `/classroom/students/${studentId}`]);
 }
 
@@ -295,12 +310,13 @@ export async function enrollStudentAction(
     const studentId = String(formData.get("studentId") ?? "");
     const classId = String(formData.get("classId") ?? "");
     if (!studentId || !classId) return { error: "Choose a student and class." };
-    getDb()
-      .prepare(
-        `INSERT OR IGNORE INTO student_enrollments (id, user_id, student_id, class_id, created_at)
-         VALUES (?, ?, ?, ?, ?)`,
-      )
-      .run(newId(), user.id, studentId, classId, nowIso());
+    const db = await getDb();
+    await db.run(
+      `INSERT INTO student_enrollments (id, user_id, student_id, class_id, created_at)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (student_id, class_id) DO NOTHING`,
+      [newId(), user.id, studentId, classId, nowIso()],
+    );
     refresh(["/classroom", `/classroom/students/${studentId}`]);
     return { success: "Student enrolled." };
   } catch (error) {
@@ -320,36 +336,34 @@ export async function saveAttendanceAction(
       return { error: "Choose a class and date." };
     }
 
-    const db = getDb();
-    const existing = db
-      .prepare(
-        "SELECT id FROM attendance_sessions WHERE class_id = ? AND session_date = ? AND user_id = ?",
-      )
-      .get(classId, sessionDate, user.id) as { id: string } | undefined;
+    const db = await getDb();
+    const existing = await db.get<{ id: string }>(
+      "SELECT id FROM attendance_sessions WHERE class_id = ? AND session_date = ? AND user_id = ?",
+      [classId, sessionDate, user.id],
+    );
 
     const sessionId = existing?.id ?? newId();
     if (!existing) {
-      db.prepare(
+      await db.run(
         `INSERT INTO attendance_sessions (id, user_id, class_id, session_date, created_at)
          VALUES (?, ?, ?, ?, ?)`,
-      ).run(sessionId, user.id, classId, sessionDate, nowIso());
+        [sessionId, user.id, classId, sessionDate, nowIso()],
+      );
     }
 
-    const students = db
-      .prepare(
-        `SELECT student_id FROM student_enrollments WHERE user_id = ? AND class_id = ?`,
-      )
-      .all(user.id, classId) as Array<{ student_id: string }>;
-
-    const upsert = db.prepare(
-      `INSERT INTO attendance_records (id, user_id, session_id, student_id, status)
-       VALUES (?, ?, ?, ?, ?)
-       ON CONFLICT(session_id, student_id) DO UPDATE SET status = excluded.status`,
+    const students = await db.all<{ student_id: string }>(
+      `SELECT student_id FROM student_enrollments WHERE user_id = ? AND class_id = ?`,
+      [user.id, classId],
     );
 
     for (const student of students) {
       const status = String(formData.get(`status-${student.student_id}`) ?? "present");
-      upsert.run(newId(), user.id, sessionId, student.student_id, status);
+      await db.run(
+        `INSERT INTO attendance_records (id, user_id, session_id, student_id, status)
+         VALUES (?, ?, ?, ?, ?)
+         ON CONFLICT(session_id, student_id) DO UPDATE SET status = excluded.status`,
+        [newId(), user.id, sessionId, student.student_id, status],
+      );
     }
 
     refresh(["/attendance", "/dashboard", "/reports"]);
@@ -381,24 +395,25 @@ export async function createPeriodAction(
     }
 
     const periodId = newId();
-    const db = getDb();
-    db.prepare(
+    const db = await getDb();
+    await db.run(
       `INSERT INTO grading_periods (id, user_id, class_id, name, rounding, created_at)
        VALUES (?, ?, ?, ?, ?, ?)`,
-    ).run(
-      periodId,
-      user.id,
-      classId,
-      name,
-      Number(formData.get("rounding") ?? 0),
-      nowIso(),
+      [
+        periodId,
+        user.id,
+        classId,
+        name,
+        Number(formData.get("rounding") ?? 0),
+        nowIso(),
+      ],
     );
 
-    const insert = db.prepare(
-      "INSERT INTO grade_categories (id, user_id, period_id, name, weight) VALUES (?, ?, ?, ?, ?)",
-    );
     for (const [categoryName, weight] of categories) {
-      insert.run(newId(), user.id, periodId, categoryName, weight);
+      await db.run(
+        "INSERT INTO grade_categories (id, user_id, period_id, name, weight) VALUES (?, ?, ?, ?, ?)",
+        [newId(), user.id, periodId, categoryName, weight],
+      );
     }
 
     refresh(["/gradebook"]);
@@ -423,13 +438,12 @@ export async function createAssessmentAction(
       return { error: "Enter a title, class, and maximum score." };
     }
 
-    getDb()
-      .prepare(
-        `INSERT INTO assessments (
-          id, user_id, class_id, period_id, category_id, title, max_score, status, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'published', ?)`,
-      )
-      .run(
+    const db = await getDb();
+    await db.run(
+      `INSERT INTO assessments (
+        id, user_id, class_id, period_id, category_id, title, max_score, status, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 'published', ?)`,
+      [
         newId(),
         user.id,
         classId,
@@ -438,7 +452,8 @@ export async function createAssessmentAction(
         title,
         maxScore,
         nowIso(),
-      );
+      ],
+    );
     refresh(["/gradebook", "/assessments", "/dashboard"]);
     return { success: "Assessment created." };
   } catch (error) {
@@ -461,21 +476,22 @@ export async function saveGradeAction(
       return { error: "Enter a valid score." };
     }
 
-    const assessment = getDb()
-      .prepare("SELECT max_score FROM assessments WHERE id = ? AND user_id = ?")
-      .get(assessmentId, user.id) as { max_score: number } | undefined;
+    const db = await getDb();
+    const assessment = await db.get<{ max_score: number }>(
+      "SELECT max_score FROM assessments WHERE id = ? AND user_id = ?",
+      [assessmentId, user.id],
+    );
     if (!assessment) return { error: "Assessment not found." };
     if (score !== null && (score < 0 || score > assessment.max_score)) {
       return { error: `Score must be between 0 and ${assessment.max_score}.` };
     }
 
-    getDb()
-      .prepare(
-        `INSERT INTO grades (id, user_id, assessment_id, student_id, score)
-         VALUES (?, ?, ?, ?, ?)
-         ON CONFLICT(assessment_id, student_id) DO UPDATE SET score = excluded.score`,
-      )
-      .run(newId(), user.id, assessmentId, studentId, score);
+    await db.run(
+      `INSERT INTO grades (id, user_id, assessment_id, student_id, score)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(assessment_id, student_id) DO UPDATE SET score = excluded.score`,
+      [newId(), user.id, assessmentId, studentId, score],
+    );
     refresh(["/gradebook", "/reports"]);
     return { success: "Score saved." };
   } catch (error) {
@@ -489,11 +505,11 @@ export async function saveGradeFormAction(formData: FormData) {
 
 export async function finalizePeriodAction(periodId: string) {
   const user = await editor();
-  getDb()
-    .prepare(
-      "UPDATE grading_periods SET finalized = 1 WHERE id = ? AND user_id = ?",
-    )
-    .run(periodId, user.id);
+  const db = await getDb();
+  await db.run(
+    "UPDATE grading_periods SET finalized = 1 WHERE id = ? AND user_id = ?",
+    [periodId, user.id],
+  );
   refresh(["/gradebook"]);
 }
 
@@ -506,13 +522,12 @@ export async function addQuestionAction(
     const assessmentId = String(formData.get("assessmentId") ?? "");
     const prompt = String(formData.get("prompt") ?? "").trim();
     if (!assessmentId || !prompt) return { error: "Enter a question." };
-    getDb()
-      .prepare(
-        `INSERT INTO questions (
-          id, user_id, assessment_id, prompt, question_type, choices, answer_key, points, sort_order
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
+    const db = await getDb();
+    await db.run(
+      `INSERT INTO questions (
+        id, user_id, assessment_id, prompt, question_type, choices, answer_key, points, sort_order
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
         newId(),
         user.id,
         assessmentId,
@@ -522,7 +537,8 @@ export async function addQuestionAction(
         String(formData.get("answerKey") ?? "").trim() || null,
         Number(formData.get("points") ?? 1),
         Number(formData.get("sortOrder") ?? 0),
-      );
+      ],
+    );
     refresh(["/assessments"]);
     return { success: "Question added." };
   } catch (error) {
@@ -538,13 +554,12 @@ export async function saveLessonAction(
     const user = await editor();
     const title = String(formData.get("title") ?? "").trim();
     if (!title) return { error: "Enter a lesson title." };
-    getDb()
-      .prepare(
-        `INSERT INTO lesson_plans (
-          id, user_id, subject_id, class_id, title, lesson_date, objectives, activities, materials, status, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
+    const db = await getDb();
+    await db.run(
+      `INSERT INTO lesson_plans (
+        id, user_id, subject_id, class_id, title, lesson_date, objectives, activities, materials, status, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
         newId(),
         user.id,
         String(formData.get("subjectId") ?? "") || null,
@@ -556,7 +571,8 @@ export async function saveLessonAction(
         String(formData.get("materials") ?? "").trim() || null,
         String(formData.get("status") ?? "draft"),
         nowIso(),
-      );
+      ],
+    );
     refresh(["/lesson-planner", "/dashboard"]);
     return { success: "Lesson saved." };
   } catch (error) {
@@ -573,23 +589,25 @@ export async function saveDocumentAction(
     const id = String(formData.get("id") ?? "");
     const title = String(formData.get("title") ?? "").trim() || "Untitled document";
     const content = String(formData.get("content") ?? "");
-    const db = getDb();
+    const db = await getDb();
     if (id) {
-      db.prepare(
+      await db.run(
         "UPDATE documents SET title = ?, content = ?, updated_at = ? WHERE id = ? AND user_id = ?",
-      ).run(title, content, nowIso(), id, user.id);
+        [title, content, nowIso(), id, user.id],
+      );
     } else {
-      db.prepare(
+      await db.run(
         `INSERT INTO documents (id, user_id, title, content, template, updated_at, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      ).run(
-        newId(),
-        user.id,
-        title,
-        content,
-        String(formData.get("template") ?? "") || null,
-        nowIso(),
-        nowIso(),
+        [
+          newId(),
+          user.id,
+          title,
+          content,
+          String(formData.get("template") ?? "") || null,
+          nowIso(),
+          nowIso(),
+        ],
       );
     }
     refresh(["/maestro-docs"]);
@@ -608,12 +626,11 @@ export async function saveEventAction(
     const title = String(formData.get("title") ?? "").trim();
     const startsAt = String(formData.get("startsAt") ?? "");
     if (!title || !startsAt) return { error: "Enter a title and date." };
-    getDb()
-      .prepare(
-        `INSERT INTO calendar_events (id, user_id, title, event_type, starts_at, notes, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
+    const db = await getDb();
+    await db.run(
+      `INSERT INTO calendar_events (id, user_id, title, event_type, starts_at, notes, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [
         newId(),
         user.id,
         title,
@@ -621,7 +638,8 @@ export async function saveEventAction(
         startsAt,
         String(formData.get("notes") ?? "").trim() || null,
         nowIso(),
-      );
+      ],
+    );
     refresh(["/calendar", "/dashboard"]);
     return { success: "Event saved." };
   } catch (error) {
@@ -631,9 +649,11 @@ export async function saveEventAction(
 
 export async function deleteEventAction(eventId: string) {
   const user = await editor();
-  getDb()
-    .prepare("DELETE FROM calendar_events WHERE id = ? AND user_id = ?")
-    .run(eventId, user.id);
+  const db = await getDb();
+  await db.run("DELETE FROM calendar_events WHERE id = ? AND user_id = ?", [
+    eventId,
+    user.id,
+  ]);
   refresh(["/calendar"]);
 }
 
@@ -648,19 +668,19 @@ export async function saveMaterialAction(
     if (!title || !extractedText) {
       return { error: "Enter a title and the reviewed text." };
     }
-    getDb()
-      .prepare(
-        `INSERT INTO learning_materials (id, user_id, title, extracted_text, source_name, created_at)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-      )
-      .run(
+    const db = await getDb();
+    await db.run(
+      `INSERT INTO learning_materials (id, user_id, title, extracted_text, source_name, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [
         newId(),
         user.id,
         title,
         extractedText,
         String(formData.get("sourceName") ?? "") || null,
         nowIso(),
-      );
+      ],
+    );
     refresh(["/maestro-snap"]);
     return { success: "Material saved." };
   } catch (error) {
@@ -670,19 +690,18 @@ export async function saveMaterialAction(
 
 export async function markNotificationReadAction(notificationId: string) {
   const user = await requireUser();
-  getDb()
-    .prepare(
-      "UPDATE notifications SET read = 1 WHERE id = ? AND user_id = ?",
-    )
-    .run(notificationId, user.id);
+  const db = await getDb();
+  await db.run(
+    'UPDATE notifications SET "read" = 1 WHERE id = ? AND user_id = ?',
+    [notificationId, user.id],
+  );
   refresh(["/notifications"]);
 }
 
 export async function markAllNotificationsReadAction() {
   const user = await requireUser();
-  getDb()
-    .prepare("UPDATE notifications SET read = 1 WHERE user_id = ?")
-    .run(user.id);
+  const db = await getDb();
+  await db.run('UPDATE notifications SET "read" = 1 WHERE user_id = ?', [user.id]);
   refresh(["/notifications"]);
 }
 
@@ -692,9 +711,11 @@ export async function updateSettingsAction(
 ): Promise<WorkspaceState> {
   try {
     const user = await editor();
-    getDb()
-      .prepare("UPDATE profiles SET timezone = ? WHERE user_id = ?")
-      .run(String(formData.get("timezone") ?? "Asia/Manila"), user.id);
+    const db = await getDb();
+    await db.run("UPDATE profiles SET timezone = ? WHERE user_id = ?", [
+      String(formData.get("timezone") ?? "Asia/Manila"),
+      user.id,
+    ]);
     refresh(["/settings", "/calendar"]);
     return { success: "Settings saved." };
   } catch (error) {

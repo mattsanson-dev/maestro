@@ -26,10 +26,10 @@ export default function DashboardPage() {
 
 async function DashboardContent() {
   const user = await requireUser();
-  const stats = dashboardStats(user.id);
-  const events = listEvents(user.id).slice(0, 5);
-  const lessons = listLessons(user.id).slice(0, 5);
-  const notifications = listNotifications(user.id).slice(0, 4);
+  const stats = await dashboardStats(user.id);
+  const events = (await listEvents(user.id)).slice(0, 5);
+  const lessons = (await listLessons(user.id)).slice(0, 5);
+  const notifications = (await listNotifications(user.id)).slice(0, 4);
 
   return (
     <div className="grid gap-6">

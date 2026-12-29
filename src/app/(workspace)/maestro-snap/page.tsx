@@ -19,7 +19,7 @@ export default function MaestroSnapPage() {
 
 async function SnapContent() {
   const user = await requireUser();
-  const materials = listMaterials(user.id);
+  const materials = await listMaterials(user.id);
 
   return (
     <div className="grid gap-6">

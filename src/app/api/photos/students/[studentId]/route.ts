@@ -12,7 +12,7 @@ export async function GET(
   }
 
   const { studentId } = await params;
-  const student = getStudent(user.id, studentId);
+  const student = await getStudent(user.id, studentId);
   if (!student?.photo_path) {
     return new Response("Not found", { status: 404 });
   }

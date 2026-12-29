@@ -3,31 +3,37 @@ import "server-only";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { neon } from "@neondatabase/serverless";
 import { ensureWorkspaceAccount } from "@/lib/auth/seed-account";
 import { DatabaseUnavailableError } from "@/lib/database/errors";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const DB_PATH = path.join(DATA_DIR, "maestro.db");
 
-let database: DatabaseSync | null = null;
+export type SqlValue = string | number | null;
 
-export function getDb() {
+export type AppDatabase = {
+  get<T>(sql: string, params?: SqlValue[]): Promise<T | undefined>;
+  all<T>(sql: string, params?: SqlValue[]): Promise<T[]>;
+  run(sql: string, params?: SqlValue[]): Promise<void>;
+  exec(sql: string): Promise<void>;
+};
+
+let database: AppDatabase | null = null;
+let opening: Promise<AppDatabase> | null = null;
+
+export async function getDb() {
   if (database) {
     return database;
   }
-
+  if (!opening) {
+    opening = openDatabase();
+  }
   try {
-    mkdirSync(DATA_DIR, { recursive: true });
-    mkdirSync(path.join(DATA_DIR, "uploads"), { recursive: true });
-
-    database = new DatabaseSync(DB_PATH);
-    database.exec("PRAGMA foreign_keys = ON;");
-    database.exec("PRAGMA journal_mode = WAL;");
-    migrate(database);
-    ensureWorkspaceAccount(database);
-    backfillCodes(database);
+    database = await opening;
     return database;
   } catch (error) {
+    opening = null;
     database = null;
     if (error instanceof DatabaseUnavailableError) {
       throw error;
@@ -36,8 +42,86 @@ export function getDb() {
   }
 }
 
-function migrate(db: DatabaseSync) {
-  db.exec(`
+async function openDatabase() {
+  const hostedUrl = process.env.DATABASE_URL?.trim();
+  if (hostedUrl) {
+    const db = openPostgres(hostedUrl);
+    await migratePostgres(db);
+    await ensureWorkspaceAccount(db);
+    await backfillCodes(db);
+    return db;
+  }
+
+  if (process.env.VERCEL) {
+    throw new DatabaseUnavailableError();
+  }
+
+  const db = openSqlite();
+  await ensureWorkspaceAccount(db);
+  await backfillCodes(db);
+  return db;
+}
+
+function openSqlite(): AppDatabase {
+  mkdirSync(DATA_DIR, { recursive: true });
+  mkdirSync(path.join(DATA_DIR, "uploads"), { recursive: true });
+
+  const sqlite = new DatabaseSync(DB_PATH);
+  sqlite.exec("PRAGMA foreign_keys = ON;");
+  sqlite.exec("PRAGMA journal_mode = WAL;");
+  migrateSqlite(sqlite);
+
+  return {
+    async get<T>(sql: string, params: SqlValue[] = []) {
+      return sqlite.prepare(sql).get(...params) as T | undefined;
+    },
+    async all<T>(sql: string, params: SqlValue[] = []) {
+      return sqlite.prepare(sql).all(...params) as T[];
+    },
+    async run(sql: string, params: SqlValue[] = []) {
+      sqlite.prepare(sql).run(...params);
+    },
+    async exec(sql: string) {
+      sqlite.exec(sql);
+    },
+  };
+}
+
+function openPostgres(connectionString: string): AppDatabase {
+  const sql = neon(connectionString);
+
+  return {
+    async get<T>(query: string, params: SqlValue[] = []) {
+      const rows = (await sql.query(toPostgresSql(query), params)) as T[];
+      return rows[0];
+    },
+    async all<T>(query: string, params: SqlValue[] = []) {
+      return (await sql.query(toPostgresSql(query), params)) as T[];
+    },
+    async run(query: string, params: SqlValue[] = []) {
+      await sql.query(toPostgresSql(query), params);
+    },
+    async exec(query: string) {
+      const statements = query
+        .split(";")
+        .map((part) => part.trim())
+        .filter(Boolean);
+      for (const statement of statements) {
+        await sql.query(statement);
+      }
+    },
+  };
+}
+
+function toPostgresSql(sql: string) {
+  let index = 0;
+  return sql.replace(/\?/g, () => {
+    index += 1;
+    return `$${index}`;
+  });
+}
+
+const SCHEMA_SQL = `
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
       email TEXT NOT NULL UNIQUE,
@@ -282,18 +366,31 @@ function migrate(db: DatabaseSync) {
       created_at TEXT NOT NULL,
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
-  `);
+`;
 
-  addColumn(db, "profiles", "teacher_code", "TEXT");
-  addColumn(db, "profiles", "specialization", "TEXT");
-  addColumn(db, "profiles", "grade_levels", "TEXT");
-  addColumn(db, "students", "grade_level", "TEXT");
-  addColumn(db, "students", "section", "TEXT");
-  addColumn(db, "students", "age", "INTEGER");
-  addColumn(db, "students", "enrollment_date", "TEXT");
+function migrateSqlite(db: DatabaseSync) {
+  db.exec(SCHEMA_SQL);
+  addSqliteColumn(db, "profiles", "teacher_code", "TEXT");
+  addSqliteColumn(db, "profiles", "specialization", "TEXT");
+  addSqliteColumn(db, "profiles", "grade_levels", "TEXT");
+  addSqliteColumn(db, "students", "grade_level", "TEXT");
+  addSqliteColumn(db, "students", "section", "TEXT");
+  addSqliteColumn(db, "students", "age", "INTEGER");
+  addSqliteColumn(db, "students", "enrollment_date", "TEXT");
 }
 
-function addColumn(
+async function migratePostgres(db: AppDatabase) {
+  await db.exec(SCHEMA_SQL);
+  await addPostgresColumn(db, "profiles", "teacher_code", "TEXT");
+  await addPostgresColumn(db, "profiles", "specialization", "TEXT");
+  await addPostgresColumn(db, "profiles", "grade_levels", "TEXT");
+  await addPostgresColumn(db, "students", "grade_level", "TEXT");
+  await addPostgresColumn(db, "students", "section", "TEXT");
+  await addPostgresColumn(db, "students", "age", "INTEGER");
+  await addPostgresColumn(db, "students", "enrollment_date", "TEXT");
+}
+
+function addSqliteColumn(
   db: DatabaseSync,
   table: string,
   column: string,
@@ -307,30 +404,45 @@ function addColumn(
   }
 }
 
-function backfillCodes(db: DatabaseSync) {
-  const profiles = db
-    .prepare("SELECT user_id FROM profiles WHERE teacher_code IS NULL OR teacher_code = ''")
-    .all() as Array<{ user_id: string }>;
+async function addPostgresColumn(
+  db: AppDatabase,
+  table: string,
+  column: string,
+  definition: string,
+) {
+  const existing = await db.get<{ column_name: string }>(
+    `SELECT column_name FROM information_schema.columns
+     WHERE table_schema = 'public' AND table_name = ? AND column_name = ?`,
+    [table, column],
+  );
+  if (!existing) {
+    await db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  }
+}
+
+async function backfillCodes(db: AppDatabase) {
+  const profiles = await db.all<{ user_id: string }>(
+    "SELECT user_id FROM profiles WHERE teacher_code IS NULL OR teacher_code = ''",
+  );
   for (const profile of profiles) {
-    db.prepare("UPDATE profiles SET teacher_code = ? WHERE user_id = ?").run(
+    await db.run("UPDATE profiles SET teacher_code = ? WHERE user_id = ?", [
       `TCH-${crypto.randomUUID().slice(0, 8).toUpperCase()}`,
       profile.user_id,
-    );
+    ]);
   }
 
-  const students = db
-    .prepare(
-      "SELECT id, user_id FROM students WHERE student_code IS NULL OR student_code = ''",
-    )
-    .all() as Array<{ id: string; user_id: string }>;
+  const students = await db.all<{ id: string; user_id: string }>(
+    "SELECT id, user_id FROM students WHERE student_code IS NULL OR student_code = ''",
+  );
   for (const student of students) {
-    const count = db
-      .prepare("SELECT COUNT(*) AS count FROM students WHERE user_id = ?")
-      .get(student.user_id) as { count: number };
-    db.prepare("UPDATE students SET student_code = ? WHERE id = ?").run(
-      `STU-${String(count.count).padStart(4, "0")}`,
-      student.id,
+    const count = await db.get<{ count: number | string }>(
+      "SELECT COUNT(*) AS count FROM students WHERE user_id = ?",
+      [student.user_id],
     );
+    await db.run("UPDATE students SET student_code = ? WHERE id = ?", [
+      `STU-${String(Number(count?.count ?? 0)).padStart(4, "0")}`,
+      student.id,
+    ]);
   }
 }
 

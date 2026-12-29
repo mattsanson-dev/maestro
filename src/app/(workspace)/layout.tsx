@@ -36,7 +36,7 @@ export default function WorkspaceLayout({
 
 async function WorkspaceChrome({ children }: { children: ReactNode }) {
   const user = await requireUser();
-  const stats = dashboardStats(user.id);
+  const stats = await dashboardStats(user.id);
 
   return (
     <>

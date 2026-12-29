@@ -38,22 +38,24 @@ async function AttendanceContent({
 }) {
   const user = await requireUser();
   const params = await searchParams;
-  const classes = listClasses(user.id);
+  const classes = await listClasses(user.id);
   const classId = params.classId ?? classes[0]?.id ?? "";
   const sessionDate = params.date ?? new Date().toISOString().slice(0, 10);
-  const students = classId ? listClassStudents(user.id, classId) : [];
+  const students = classId ? await listClassStudents(user.id, classId) : [];
   const existing = classId
-    ? getAttendanceSession(user.id, classId, sessionDate)
+    ? await getAttendanceSession(user.id, classId, sessionDate)
     : undefined;
   const records = existing
     ? Object.fromEntries(
-        listAttendanceRecords(user.id, existing.id).map((row) => [
+        (await listAttendanceRecords(user.id, existing.id)).map((row) => [
           row.student_id,
           row.status,
         ]),
       )
     : {};
-  const history = listAttendanceSessions(user.id, classId || undefined).slice(0, 12);
+  const history = (
+    await listAttendanceSessions(user.id, classId || undefined)
+  ).slice(0, 12);
 
   return (
     <div className="grid gap-6">

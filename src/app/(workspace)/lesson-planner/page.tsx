@@ -23,9 +23,9 @@ export default function LessonPlannerPage() {
 
 async function LessonPlannerContent() {
   const user = await requireUser();
-  const subjects = listSubjects(user.id);
-  const classes = listClasses(user.id);
-  const lessons = listLessons(user.id);
+  const subjects = await listSubjects(user.id);
+  const classes = await listClasses(user.id);
+  const lessons = await listLessons(user.id);
 
   return (
     <div className="grid gap-6">

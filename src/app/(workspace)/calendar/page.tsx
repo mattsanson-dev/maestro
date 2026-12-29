@@ -20,7 +20,7 @@ export default function CalendarPage() {
 
 async function CalendarContent() {
   const user = await requireUser();
-  const events = listEvents(user.id);
+  const events = await listEvents(user.id);
 
   return (
     <div className="grid gap-6">

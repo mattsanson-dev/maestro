@@ -35,8 +35,8 @@ async function DocsContent({
 }) {
   const user = await requireUser();
   const { id } = await searchParams;
-  const documents = listDocuments(user.id);
-  const current = id ? getDocument(user.id, id) : undefined;
+  const documents = await listDocuments(user.id);
+  const current = id ? await getDocument(user.id, id) : undefined;
 
   return (
     <div className="grid gap-6">

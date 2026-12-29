@@ -44,19 +44,19 @@ async function GradebookContent({
 }) {
   const user = await requireUser();
   const params = await searchParams;
-  const classes = listClasses(user.id);
+  const classes = await listClasses(user.id);
   const classId = params.classId || classes[0]?.id || "";
-  const periods = classId ? listPeriods(user.id, classId) : [];
+  const periods = classId ? await listPeriods(user.id, classId) : [];
   const periodId = params.periodId || periods[0]?.id || "";
   const period = periods.find((item) => item.id === periodId);
-  const categories = periodId ? listCategories(user.id, periodId) : [];
+  const categories = periodId ? await listCategories(user.id, periodId) : [];
   const assessments = classId
-    ? listAssessments(user.id, classId).filter(
+    ? (await listAssessments(user.id, classId)).filter(
         (item) => !periodId || item.period_id === periodId,
       )
     : [];
-  const students = classId ? listClassStudents(user.id, classId) : [];
-  const grades = listGrades(
+  const students = classId ? await listClassStudents(user.id, classId) : [];
+  const grades = await listGrades(
     user.id,
     assessments.map((item) => item.id),
   );

@@ -36,10 +36,10 @@ async function AssessmentsContent({
 }) {
   const user = await requireUser();
   const { assessmentId } = await searchParams;
-  const classes = listClasses(user.id);
-  const assessments = listAssessments(user.id);
+  const classes = await listClasses(user.id);
+  const assessments = await listAssessments(user.id);
   const selected = assessments.find((item) => item.id === assessmentId) ?? assessments[0];
-  const questions = selected ? listQuestions(user.id, selected.id) : [];
+  const questions = selected ? await listQuestions(user.id, selected.id) : [];
 
   return (
     <div className="grid gap-6">

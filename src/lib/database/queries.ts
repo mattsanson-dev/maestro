@@ -124,41 +124,45 @@ export type AttendanceSession = {
   session_date: string;
 };
 
-export function listSubjects(userId: string, includeArchived = false) {
-  return getDb()
-    .prepare(
-      `SELECT id, name, archived FROM subjects
-       WHERE user_id = ? ${includeArchived ? "" : "AND archived = 0"}
-       ORDER BY name`,
-    )
-    .all(userId) as Subject[];
+function asCount(value: number | string | null | undefined) {
+  return Number(value ?? 0);
 }
 
-export function listClasses(userId: string, includeArchived = false) {
-  return getDb()
-    .prepare(
-      `SELECT classes.id, classes.name, classes.subject_id, subjects.name AS subject_name,
-              classes.grade_level, classes.school_year, classes.archived
-       FROM classes
-       LEFT JOIN subjects ON subjects.id = classes.subject_id
-       WHERE classes.user_id = ? ${includeArchived ? "" : "AND classes.archived = 0"}
-       ORDER BY classes.name`,
-    )
-    .all(userId) as ClassRecord[];
+export async function listSubjects(userId: string, includeArchived = false) {
+  const db = await getDb();
+  return db.all<Subject>(
+    `SELECT id, name, archived FROM subjects
+     WHERE user_id = ? ${includeArchived ? "" : "AND archived = 0"}
+     ORDER BY name`,
+    [userId],
+  );
 }
 
-export function listStudents(userId: string, includeArchived = false) {
-  return getDb()
-    .prepare(
-      `SELECT ${STUDENT_COLUMNS}
-       FROM students
-       WHERE user_id = ? ${includeArchived ? "" : "AND archived = 0"}
-       ORDER BY full_name`,
-    )
-    .all(userId) as Student[];
+export async function listClasses(userId: string, includeArchived = false) {
+  const db = await getDb();
+  return db.all<ClassRecord>(
+    `SELECT classes.id, classes.name, classes.subject_id, subjects.name AS subject_name,
+            classes.grade_level, classes.school_year, classes.archived
+     FROM classes
+     LEFT JOIN subjects ON subjects.id = classes.subject_id
+     WHERE classes.user_id = ? ${includeArchived ? "" : "AND classes.archived = 0"}
+     ORDER BY classes.name`,
+    [userId],
+  );
 }
 
-export function searchStudents(
+export async function listStudents(userId: string, includeArchived = false) {
+  const db = await getDb();
+  return db.all<Student>(
+    `SELECT ${STUDENT_COLUMNS}
+     FROM students
+     WHERE user_id = ? ${includeArchived ? "" : "AND archived = 0"}
+     ORDER BY full_name`,
+    [userId],
+  );
+}
+
+export async function searchStudents(
   userId: string,
   filters: {
     query?: string;
@@ -192,272 +196,258 @@ export function searchStudents(
     values.push(filters.subjectId);
   }
 
-  return getDb()
-    .prepare(
-      `SELECT ${STUDENT_COLUMNS}
-       FROM students
-       WHERE ${clauses.join(" AND ")}
-       ORDER BY students.full_name`,
-    )
-    .all(...values) as Student[];
+  const db = await getDb();
+  return db.all<Student>(
+    `SELECT ${STUDENT_COLUMNS}
+     FROM students
+     WHERE ${clauses.join(" AND ")}
+     ORDER BY students.full_name`,
+    values,
+  );
 }
 
-export function getStudent(userId: string, studentId: string) {
-  return getDb()
-    .prepare(
-      `SELECT ${STUDENT_COLUMNS}
-       FROM students WHERE user_id = ? AND id = ?`,
-    )
-    .get(userId, studentId) as Student | undefined;
+export async function getStudent(userId: string, studentId: string) {
+  const db = await getDb();
+  return db.get<Student>(
+    `SELECT ${STUDENT_COLUMNS}
+     FROM students WHERE user_id = ? AND id = ?`,
+    [userId, studentId],
+  );
 }
 
-export function listClassStudents(userId: string, classId: string) {
-  return getDb()
-    .prepare(
-      `SELECT students.id, students.student_code, students.full_name, students.gender,
-              students.birthday, students.guardian_name, students.guardian_contact,
-              students.contact, students.notes, students.photo_path, students.grade_level,
-              students.section, students.age, students.enrollment_date, students.created_at,
-              students.archived
-       FROM student_enrollments
-       JOIN students ON students.id = student_enrollments.student_id
-       WHERE student_enrollments.user_id = ? AND student_enrollments.class_id = ?
-         AND students.archived = 0
-       ORDER BY students.full_name`,
-    )
-    .all(userId, classId) as Student[];
+export async function listClassStudents(userId: string, classId: string) {
+  const db = await getDb();
+  return db.all<Student>(
+    `SELECT students.id, students.student_code, students.full_name, students.gender,
+            students.birthday, students.guardian_name, students.guardian_contact,
+            students.contact, students.notes, students.photo_path, students.grade_level,
+            students.section, students.age, students.enrollment_date, students.created_at,
+            students.archived
+     FROM student_enrollments
+     JOIN students ON students.id = student_enrollments.student_id
+     WHERE student_enrollments.user_id = ? AND student_enrollments.class_id = ?
+       AND students.archived = 0
+     ORDER BY students.full_name`,
+    [userId, classId],
+  );
 }
 
-export function listStudentClasses(userId: string, studentId: string) {
-  return getDb()
-    .prepare(
-      `SELECT classes.id, classes.name, classes.grade_level, subjects.name AS subject_name
-       FROM student_enrollments
-       JOIN classes ON classes.id = student_enrollments.class_id
-       LEFT JOIN subjects ON subjects.id = classes.subject_id
-       WHERE student_enrollments.user_id = ? AND student_enrollments.student_id = ?
-       ORDER BY classes.name`,
-    )
-    .all(userId, studentId) as Array<{
+export async function listStudentClasses(userId: string, studentId: string) {
+  const db = await getDb();
+  return db.all<{
     id: string;
     name: string;
     grade_level: string | null;
     subject_name: string | null;
-  }>;
+  }>(
+    `SELECT classes.id, classes.name, classes.grade_level, subjects.name AS subject_name
+     FROM student_enrollments
+     JOIN classes ON classes.id = student_enrollments.class_id
+     LEFT JOIN subjects ON subjects.id = classes.subject_id
+     WHERE student_enrollments.user_id = ? AND student_enrollments.student_id = ?
+     ORDER BY classes.name`,
+    [userId, studentId],
+  );
 }
 
-export function listStudentSubjects(userId: string, studentId: string) {
-  return getDb()
-    .prepare(
-      `SELECT DISTINCT subjects.id, subjects.name
-       FROM student_enrollments
-       JOIN classes ON classes.id = student_enrollments.class_id
-       JOIN subjects ON subjects.id = classes.subject_id
-       WHERE student_enrollments.user_id = ? AND student_enrollments.student_id = ?
-       ORDER BY subjects.name`,
-    )
-    .all(userId, studentId) as Array<{ id: string; name: string }>;
+export async function listStudentSubjects(userId: string, studentId: string) {
+  const db = await getDb();
+  return db.all<{ id: string; name: string }>(
+    `SELECT DISTINCT subjects.id, subjects.name
+     FROM student_enrollments
+     JOIN classes ON classes.id = student_enrollments.class_id
+     JOIN subjects ON subjects.id = classes.subject_id
+     WHERE student_enrollments.user_id = ? AND student_enrollments.student_id = ?
+     ORDER BY subjects.name`,
+    [userId, studentId],
+  );
 }
 
-export function listStudentPerformance(userId: string, studentId: string) {
-  return getDb()
-    .prepare(
-      `SELECT assessments.title, assessments.max_score, assessments.created_at,
-              grades.score, classes.name AS class_name
-       FROM assessments
-       LEFT JOIN grades ON grades.assessment_id = assessments.id AND grades.student_id = ?
-       LEFT JOIN classes ON classes.id = assessments.class_id
-       WHERE assessments.user_id = ?
-         AND (
-           assessments.class_id IS NULL
-           OR assessments.class_id IN (
-             SELECT class_id FROM student_enrollments
-             WHERE user_id = ? AND student_id = ?
-           )
-         )
-       ORDER BY assessments.created_at DESC`,
-    )
-    .all(studentId, userId, userId, studentId) as Array<{
+export async function listStudentPerformance(userId: string, studentId: string) {
+  const db = await getDb();
+  return db.all<{
     title: string;
     max_score: number;
     created_at: string;
     score: number | null;
     class_name: string | null;
-  }>;
+  }>(
+    `SELECT assessments.title, assessments.max_score, assessments.created_at,
+            grades.score, classes.name AS class_name
+     FROM assessments
+     LEFT JOIN grades ON grades.assessment_id = assessments.id AND grades.student_id = ?
+     LEFT JOIN classes ON classes.id = assessments.class_id
+     WHERE assessments.user_id = ?
+       AND (
+         assessments.class_id IS NULL
+         OR assessments.class_id IN (
+           SELECT class_id FROM student_enrollments
+           WHERE user_id = ? AND student_id = ?
+         )
+       )
+     ORDER BY assessments.created_at DESC`,
+    [studentId, userId, userId, studentId],
+  );
 }
 
-export function listStudentSubjectLinks(userId: string) {
-  return getDb()
-    .prepare(
-      `SELECT student_enrollments.student_id, subjects.id AS subject_id, subjects.name AS subject_name
-       FROM student_enrollments
-       JOIN classes ON classes.id = student_enrollments.class_id
-       JOIN subjects ON subjects.id = classes.subject_id
-       WHERE student_enrollments.user_id = ?
-       ORDER BY subjects.name`,
-    )
-    .all(userId) as Array<{
+export async function listStudentSubjectLinks(userId: string) {
+  const db = await getDb();
+  return db.all<{
     student_id: string;
     subject_id: string;
     subject_name: string;
-  }>;
+  }>(
+    `SELECT student_enrollments.student_id, subjects.id AS subject_id, subjects.name AS subject_name
+     FROM student_enrollments
+     JOIN classes ON classes.id = student_enrollments.class_id
+     JOIN subjects ON subjects.id = classes.subject_id
+     WHERE student_enrollments.user_id = ?
+     ORDER BY subjects.name`,
+    [userId],
+  );
 }
 
-export function listStudentAttendance(userId: string, studentId: string) {
-  return getDb()
-    .prepare(
-      `SELECT attendance_sessions.session_date, attendance_records.status, classes.name AS class_name
-       FROM attendance_records
-       JOIN attendance_sessions ON attendance_sessions.id = attendance_records.session_id
-       JOIN classes ON classes.id = attendance_sessions.class_id
-       WHERE attendance_records.user_id = ? AND attendance_records.student_id = ?
-       ORDER BY attendance_sessions.session_date DESC
-       LIMIT 20`,
-    )
-    .all(userId, studentId) as Array<{
+export async function listStudentAttendance(userId: string, studentId: string) {
+  const db = await getDb();
+  return db.all<{
     session_date: string;
     status: string;
     class_name: string;
-  }>;
+  }>(
+    `SELECT attendance_sessions.session_date, attendance_records.status, classes.name AS class_name
+     FROM attendance_records
+     JOIN attendance_sessions ON attendance_sessions.id = attendance_records.session_id
+     JOIN classes ON classes.id = attendance_sessions.class_id
+     WHERE attendance_records.user_id = ? AND attendance_records.student_id = ?
+     ORDER BY attendance_sessions.session_date DESC
+     LIMIT 20`,
+    [userId, studentId],
+  );
 }
 
-export function listStudentFilterOptions(userId: string) {
-  const db = getDb();
-  const grades = db
-    .prepare(
-      `SELECT DISTINCT grade_level AS value FROM students
-       WHERE user_id = ? AND archived = 0 AND grade_level IS NOT NULL AND grade_level != ''
-       ORDER BY grade_level`,
-    )
-    .all(userId) as Array<{ value: string }>;
-  const sections = db
-    .prepare(
-      `SELECT DISTINCT section AS value FROM students
-       WHERE user_id = ? AND archived = 0 AND section IS NOT NULL AND section != ''
-       ORDER BY section`,
-    )
-    .all(userId) as Array<{ value: string }>;
+export async function listStudentFilterOptions(userId: string) {
+  const db = await getDb();
+  const grades = await db.all<{ value: string }>(
+    `SELECT DISTINCT grade_level AS value FROM students
+     WHERE user_id = ? AND archived = 0 AND grade_level IS NOT NULL AND grade_level != ''
+     ORDER BY grade_level`,
+    [userId],
+  );
+  const sections = await db.all<{ value: string }>(
+    `SELECT DISTINCT section AS value FROM students
+     WHERE user_id = ? AND archived = 0 AND section IS NOT NULL AND section != ''
+     ORDER BY section`,
+    [userId],
+  );
   return {
     gradeLevels: grades.map((row) => row.value),
     sections: sections.map((row) => row.value),
   };
 }
 
-export function dashboardStats(userId: string) {
-  const db = getDb();
-  const students = db
-    .prepare(
-      "SELECT COUNT(*) AS count FROM students WHERE user_id = ? AND archived = 0",
-    )
-    .get(userId) as { count: number };
-  const subjects = db
-    .prepare(
-      "SELECT COUNT(*) AS count FROM subjects WHERE user_id = ? AND archived = 0",
-    )
-    .get(userId) as { count: number };
-  const classes = db
-    .prepare(
-      "SELECT COUNT(*) AS count FROM classes WHERE user_id = ? AND archived = 0",
-    )
-    .get(userId) as { count: number };
-  const pending = db
-    .prepare(
-      `SELECT COUNT(*) AS count FROM assessments
-       WHERE user_id = ? AND status != 'graded'`,
-    )
-    .get(userId) as { count: number };
-  const unread = db
-    .prepare(
-      "SELECT COUNT(*) AS count FROM notifications WHERE user_id = ? AND read = 0",
-    )
-    .get(userId) as { count: number };
+export async function dashboardStats(userId: string) {
+  const db = await getDb();
+  const students = await db.get<{ count: number | string }>(
+    "SELECT COUNT(*) AS count FROM students WHERE user_id = ? AND archived = 0",
+    [userId],
+  );
+  const subjects = await db.get<{ count: number | string }>(
+    "SELECT COUNT(*) AS count FROM subjects WHERE user_id = ? AND archived = 0",
+    [userId],
+  );
+  const classes = await db.get<{ count: number | string }>(
+    "SELECT COUNT(*) AS count FROM classes WHERE user_id = ? AND archived = 0",
+    [userId],
+  );
+  const pending = await db.get<{ count: number | string }>(
+    `SELECT COUNT(*) AS count FROM assessments
+     WHERE user_id = ? AND status != 'graded'`,
+    [userId],
+  );
+  const unread = await db.get<{ count: number | string }>(
+    'SELECT COUNT(*) AS count FROM notifications WHERE user_id = ? AND "read" = 0',
+    [userId],
+  );
 
   return {
-    students: students.count,
-    subjects: subjects.count,
-    classes: classes.count,
-    pendingAssessments: pending.count,
-    unreadNotifications: unread.count,
+    students: asCount(students?.count),
+    subjects: asCount(subjects?.count),
+    classes: asCount(classes?.count),
+    pendingAssessments: asCount(pending?.count),
+    unreadNotifications: asCount(unread?.count),
   };
 }
 
-export function listPeriods(userId: string, classId?: string) {
+export async function listPeriods(userId: string, classId?: string) {
+  const db = await getDb();
   if (classId) {
-    return getDb()
-      .prepare(
-        `SELECT id, class_id, name, rounding, finalized
-         FROM grading_periods WHERE user_id = ? AND class_id = ?
-         ORDER BY created_at DESC`,
-      )
-      .all(userId, classId) as GradingPeriod[];
-  }
-  return getDb()
-    .prepare(
+    return db.all<GradingPeriod>(
       `SELECT id, class_id, name, rounding, finalized
-       FROM grading_periods WHERE user_id = ?
+       FROM grading_periods WHERE user_id = ? AND class_id = ?
        ORDER BY created_at DESC`,
-    )
-    .all(userId) as GradingPeriod[];
-}
-
-export function listCategories(userId: string, periodId: string) {
-  return getDb()
-    .prepare(
-      `SELECT id, period_id, name, weight FROM grade_categories
-       WHERE user_id = ? AND period_id = ? ORDER BY name`,
-    )
-    .all(userId, periodId) as GradeCategory[];
-}
-
-export function listAssessments(userId: string, classId?: string) {
-  if (classId) {
-    return getDb()
-      .prepare(
-        `SELECT id, class_id, period_id, category_id, title, max_score, status, created_at
-         FROM assessments WHERE user_id = ? AND class_id = ?
-         ORDER BY created_at DESC`,
-      )
-      .all(userId, classId) as Assessment[];
+      [userId, classId],
+    );
   }
-  return getDb()
-    .prepare(
+  return db.all<GradingPeriod>(
+    `SELECT id, class_id, name, rounding, finalized
+     FROM grading_periods WHERE user_id = ?
+     ORDER BY created_at DESC`,
+    [userId],
+  );
+}
+
+export async function listCategories(userId: string, periodId: string) {
+  const db = await getDb();
+  return db.all<GradeCategory>(
+    `SELECT id, period_id, name, weight FROM grade_categories
+     WHERE user_id = ? AND period_id = ? ORDER BY name`,
+    [userId, periodId],
+  );
+}
+
+export async function listAssessments(userId: string, classId?: string) {
+  const db = await getDb();
+  if (classId) {
+    return db.all<Assessment>(
       `SELECT id, class_id, period_id, category_id, title, max_score, status, created_at
-       FROM assessments WHERE user_id = ?
+       FROM assessments WHERE user_id = ? AND class_id = ?
        ORDER BY created_at DESC`,
-    )
-    .all(userId) as Assessment[];
+      [userId, classId],
+    );
+  }
+  return db.all<Assessment>(
+    `SELECT id, class_id, period_id, category_id, title, max_score, status, created_at
+     FROM assessments WHERE user_id = ?
+     ORDER BY created_at DESC`,
+    [userId],
+  );
 }
 
-export function getAssessment(userId: string, assessmentId: string) {
-  return getDb()
-    .prepare(
-      `SELECT id, class_id, period_id, category_id, title, max_score, status, created_at
-       FROM assessments WHERE user_id = ? AND id = ?`,
-    )
-    .get(userId, assessmentId) as Assessment | undefined;
+export async function getAssessment(userId: string, assessmentId: string) {
+  const db = await getDb();
+  return db.get<Assessment>(
+    `SELECT id, class_id, period_id, category_id, title, max_score, status, created_at
+     FROM assessments WHERE user_id = ? AND id = ?`,
+    [userId, assessmentId],
+  );
 }
 
-export function listGrades(userId: string, assessmentIds: string[]) {
+export async function listGrades(userId: string, assessmentIds: string[]) {
   if (assessmentIds.length === 0) {
     return [] as GradeRow[];
   }
   const placeholders = assessmentIds.map(() => "?").join(", ");
-  return getDb()
-    .prepare(
-      `SELECT assessment_id, student_id, score FROM grades
-       WHERE user_id = ? AND assessment_id IN (${placeholders})`,
-    )
-    .all(userId, ...assessmentIds) as GradeRow[];
+  const db = await getDb();
+  return db.all<GradeRow>(
+    `SELECT assessment_id, student_id, score FROM grades
+     WHERE user_id = ? AND assessment_id IN (${placeholders})`,
+    [userId, ...assessmentIds],
+  );
 }
 
-export function listQuestions(userId: string, assessmentId: string) {
-  return getDb()
-    .prepare(
-      `SELECT id, prompt, question_type, choices, answer_key, points, sort_order
-       FROM questions WHERE user_id = ? AND assessment_id = ?
-       ORDER BY sort_order, prompt`,
-    )
-    .all(userId, assessmentId) as Array<{
+export async function listQuestions(userId: string, assessmentId: string) {
+  const db = await getDb();
+  return db.all<{
     id: string;
     prompt: string;
     question_type: string;
@@ -465,147 +455,157 @@ export function listQuestions(userId: string, assessmentId: string) {
     answer_key: string | null;
     points: number;
     sort_order: number;
-  }>;
+  }>(
+    `SELECT id, prompt, question_type, choices, answer_key, points, sort_order
+     FROM questions WHERE user_id = ? AND assessment_id = ?
+     ORDER BY sort_order, prompt`,
+    [userId, assessmentId],
+  );
 }
 
-export function listLessons(userId: string) {
-  return getDb()
-    .prepare(
-      `SELECT id, title, lesson_date, objectives, activities, materials, status, subject_id, class_id
-       FROM lesson_plans WHERE user_id = ? ORDER BY lesson_date DESC, created_at DESC`,
-    )
-    .all(userId) as LessonPlan[];
+export async function listLessons(userId: string) {
+  const db = await getDb();
+  return db.all<LessonPlan>(
+    `SELECT id, title, lesson_date, objectives, activities, materials, status, subject_id, class_id
+     FROM lesson_plans WHERE user_id = ? ORDER BY lesson_date DESC, created_at DESC`,
+    [userId],
+  );
 }
 
-export function listDocuments(userId: string) {
-  return getDb()
-    .prepare(
-      `SELECT id, title, content, template, updated_at FROM documents
-       WHERE user_id = ? ORDER BY updated_at DESC`,
-    )
-    .all(userId) as DocumentRecord[];
+export async function listDocuments(userId: string) {
+  const db = await getDb();
+  return db.all<DocumentRecord>(
+    `SELECT id, title, content, template, updated_at FROM documents
+     WHERE user_id = ? ORDER BY updated_at DESC`,
+    [userId],
+  );
 }
 
-export function getDocument(userId: string, documentId: string) {
-  return getDb()
-    .prepare(
-      `SELECT id, title, content, template, updated_at FROM documents
-       WHERE user_id = ? AND id = ?`,
-    )
-    .get(userId, documentId) as DocumentRecord | undefined;
+export async function getDocument(userId: string, documentId: string) {
+  const db = await getDb();
+  return db.get<DocumentRecord>(
+    `SELECT id, title, content, template, updated_at FROM documents
+     WHERE user_id = ? AND id = ?`,
+    [userId, documentId],
+  );
 }
 
-export function listEvents(userId: string) {
-  return getDb()
-    .prepare(
-      `SELECT id, title, event_type, starts_at, notes FROM calendar_events
-       WHERE user_id = ? ORDER BY starts_at`,
-    )
-    .all(userId) as CalendarEvent[];
+export async function listEvents(userId: string) {
+  const db = await getDb();
+  return db.all<CalendarEvent>(
+    `SELECT id, title, event_type, starts_at, notes FROM calendar_events
+     WHERE user_id = ? ORDER BY starts_at`,
+    [userId],
+  );
 }
 
-export function listNotifications(userId: string) {
-  return getDb()
-    .prepare(
-      `SELECT id, title, body, read, created_at FROM notifications
-       WHERE user_id = ? ORDER BY created_at DESC`,
-    )
-    .all(userId) as NotificationRecord[];
+export async function listNotifications(userId: string) {
+  const db = await getDb();
+  return db.all<NotificationRecord>(
+    `SELECT id, title, body, "read", created_at FROM notifications
+     WHERE user_id = ? ORDER BY created_at DESC`,
+    [userId],
+  );
 }
 
-export function listMaterials(userId: string) {
-  return getDb()
-    .prepare(
-      `SELECT id, title, extracted_text, source_name, created_at
-       FROM learning_materials WHERE user_id = ? ORDER BY created_at DESC`,
-    )
-    .all(userId) as LearningMaterial[];
+export async function listMaterials(userId: string) {
+  const db = await getDb();
+  return db.all<LearningMaterial>(
+    `SELECT id, title, extracted_text, source_name, created_at
+     FROM learning_materials WHERE user_id = ? ORDER BY created_at DESC`,
+    [userId],
+  );
 }
 
-export function listAttendanceSessions(userId: string, classId?: string) {
+export async function listAttendanceSessions(userId: string, classId?: string) {
+  const db = await getDb();
   if (classId) {
-    return getDb()
-      .prepare(
-        `SELECT attendance_sessions.id, attendance_sessions.class_id, classes.name AS class_name,
-                attendance_sessions.session_date
-         FROM attendance_sessions
-         JOIN classes ON classes.id = attendance_sessions.class_id
-         WHERE attendance_sessions.user_id = ? AND attendance_sessions.class_id = ?
-         ORDER BY attendance_sessions.session_date DESC`,
-      )
-      .all(userId, classId) as AttendanceSession[];
-  }
-  return getDb()
-    .prepare(
+    return db.all<AttendanceSession>(
       `SELECT attendance_sessions.id, attendance_sessions.class_id, classes.name AS class_name,
               attendance_sessions.session_date
        FROM attendance_sessions
        JOIN classes ON classes.id = attendance_sessions.class_id
-       WHERE attendance_sessions.user_id = ?
+       WHERE attendance_sessions.user_id = ? AND attendance_sessions.class_id = ?
        ORDER BY attendance_sessions.session_date DESC`,
-    )
-    .all(userId) as AttendanceSession[];
+      [userId, classId],
+    );
+  }
+  return db.all<AttendanceSession>(
+    `SELECT attendance_sessions.id, attendance_sessions.class_id, classes.name AS class_name,
+            attendance_sessions.session_date
+     FROM attendance_sessions
+     JOIN classes ON classes.id = attendance_sessions.class_id
+     WHERE attendance_sessions.user_id = ?
+     ORDER BY attendance_sessions.session_date DESC`,
+    [userId],
+  );
 }
 
-export function getAttendanceSession(
+export async function getAttendanceSession(
   userId: string,
   classId: string,
   sessionDate: string,
 ) {
-  return getDb()
-    .prepare(
-      `SELECT id FROM attendance_sessions
-       WHERE user_id = ? AND class_id = ? AND session_date = ?`,
-    )
-    .get(userId, classId, sessionDate) as { id: string } | undefined;
+  const db = await getDb();
+  return db.get<{ id: string }>(
+    `SELECT id FROM attendance_sessions
+     WHERE user_id = ? AND class_id = ? AND session_date = ?`,
+    [userId, classId, sessionDate],
+  );
 }
 
-export function listAttendanceRecords(userId: string, sessionId: string) {
-  return getDb()
-    .prepare(
-      `SELECT student_id, status FROM attendance_records
-       WHERE user_id = ? AND session_id = ?`,
-    )
-    .all(userId, sessionId) as Array<{ student_id: string; status: string }>;
+export async function listAttendanceRecords(userId: string, sessionId: string) {
+  const db = await getDb();
+  return db.all<{ student_id: string; status: string }>(
+    `SELECT student_id, status FROM attendance_records
+     WHERE user_id = ? AND session_id = ?`,
+    [userId, sessionId],
+  );
 }
 
-export function attendanceSummary(userId: string) {
-  return getDb()
-    .prepare(
-      `SELECT classes.name AS class_name,
-              COUNT(attendance_records.id) AS total,
-              SUM(CASE WHEN attendance_records.status IN ('present', 'late') THEN 1 ELSE 0 END) AS present_like
-       FROM attendance_records
-       JOIN attendance_sessions ON attendance_sessions.id = attendance_records.session_id
-       JOIN classes ON classes.id = attendance_sessions.class_id
-       WHERE attendance_records.user_id = ?
-       GROUP BY classes.id
-       ORDER BY classes.name`,
-    )
-    .all(userId) as Array<{
+export async function attendanceSummary(userId: string) {
+  const db = await getDb();
+  const rows = await db.all<{
     class_name: string;
-    total: number;
-    present_like: number;
-  }>;
+    total: number | string;
+    present_like: number | string;
+  }>(
+    `SELECT classes.name AS class_name,
+            COUNT(attendance_records.id) AS total,
+            SUM(CASE WHEN attendance_records.status IN ('present', 'late') THEN 1 ELSE 0 END) AS present_like
+     FROM attendance_records
+     JOIN attendance_sessions ON attendance_sessions.id = attendance_records.session_id
+     JOIN classes ON classes.id = attendance_sessions.class_id
+     WHERE attendance_records.user_id = ?
+     GROUP BY classes.id, classes.name
+     ORDER BY classes.name`,
+    [userId],
+  );
+  return rows.map((row) => ({
+    class_name: row.class_name,
+    total: asCount(row.total),
+    present_like: asCount(row.present_like),
+  }));
 }
 
-export function localDataCounts(userId: string) {
-  const db = getDb();
-  const count = (table: string) =>
-    (
-      db
-        .prepare(`SELECT COUNT(*) AS count FROM ${table} WHERE user_id = ?`)
-        .get(userId) as { count: number }
-    ).count;
+export async function localDataCounts(userId: string) {
+  const db = await getDb();
+  const count = async (table: string) => {
+    const row = await db.get<{ count: number | string }>(
+      `SELECT COUNT(*) AS count FROM ${table} WHERE user_id = ?`,
+      [userId],
+    );
+    return asCount(row?.count);
+  };
 
   return {
-    subjects: count("subjects"),
-    classes: count("classes"),
-    students: count("students"),
-    attendance: count("attendance_sessions"),
-    assessments: count("assessments"),
-    documents: count("documents"),
-    lessons: count("lesson_plans"),
-    events: count("calendar_events"),
+    subjects: await count("subjects"),
+    classes: await count("classes"),
+    students: await count("students"),
+    attendance: await count("attendance_sessions"),
+    assessments: await count("assessments"),
+    documents: await count("documents"),
+    lessons: await count("lesson_plans"),
+    events: await count("calendar_events"),
   };
 }
