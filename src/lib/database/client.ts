@@ -4,6 +4,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { ensureWorkspaceAccount } from "@/lib/auth/seed-account";
+import { DatabaseUnavailableError } from "@/lib/database/errors";
 
 const DATA_DIR = path.join(process.cwd(), "data");
 const DB_PATH = path.join(DATA_DIR, "maestro.db");
@@ -15,16 +16,24 @@ export function getDb() {
     return database;
   }
 
-  mkdirSync(DATA_DIR, { recursive: true });
-  mkdirSync(path.join(DATA_DIR, "uploads"), { recursive: true });
+  try {
+    mkdirSync(DATA_DIR, { recursive: true });
+    mkdirSync(path.join(DATA_DIR, "uploads"), { recursive: true });
 
-  database = new DatabaseSync(DB_PATH);
-  database.exec("PRAGMA foreign_keys = ON;");
-  database.exec("PRAGMA journal_mode = WAL;");
-  migrate(database);
-  ensureWorkspaceAccount(database);
-  backfillCodes(database);
-  return database;
+    database = new DatabaseSync(DB_PATH);
+    database.exec("PRAGMA foreign_keys = ON;");
+    database.exec("PRAGMA journal_mode = WAL;");
+    migrate(database);
+    ensureWorkspaceAccount(database);
+    backfillCodes(database);
+    return database;
+  } catch (error) {
+    database = null;
+    if (error instanceof DatabaseUnavailableError) {
+      throw error;
+    }
+    throw new DatabaseUnavailableError();
+  }
 }
 
 function migrate(db: DatabaseSync) {

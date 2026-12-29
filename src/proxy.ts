@@ -26,15 +26,19 @@ export function proxy(request: NextRequest) {
   const isProtected = PROTECTED_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
+  const isReadRequest =
+    request.method === "GET" || request.method === "HEAD";
+
+  // Server Actions POST to the current page. A proxy redirect turns that
+  // fetch into HTML and crashes the page after login or logout.
+  if (!isReadRequest) {
+    return NextResponse.next();
+  }
 
   if (isProtected && !session) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("next", pathname);
     return NextResponse.redirect(loginUrl);
-  }
-
-  if ((pathname === "/login" || pathname === "/register") && session) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
   return NextResponse.next();
@@ -58,7 +62,5 @@ export const config = {
     "/settings/:path*",
     "/offline-center/:path*",
     "/api/photos/:path*",
-    "/login",
-    "/register",
   ],
 };

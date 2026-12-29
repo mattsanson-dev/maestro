@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { LoginForm } from "@/components/auth/auth-forms";
+import { getCurrentUser } from "@/lib/auth/session";
 
 export const metadata: Metadata = {
   title: "Log in",
@@ -31,6 +33,11 @@ async function LoginFormWithNext({
 }: {
   searchParams: Promise<{ next?: string }>;
 }) {
+  const user = await getCurrentUser();
+  if (user) {
+    redirect("/dashboard");
+  }
+
   const params = await searchParams;
   return <LoginForm next={params.next} />;
 }

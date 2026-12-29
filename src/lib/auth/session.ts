@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import type { SessionUser } from "@/lib/auth/types";
 import { getDb, newId, nowIso } from "@/lib/database/client";
+import { isDatabaseUnavailableError } from "@/lib/database/errors";
 
 export type { SessionUser };
 
@@ -35,7 +36,13 @@ export async function clearSession() {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   if (token) {
-    getDb().prepare("DELETE FROM sessions WHERE id = ?").run(token);
+    try {
+      getDb().prepare("DELETE FROM sessions WHERE id = ?").run(token);
+    } catch (error) {
+      if (!isDatabaseUnavailableError(error)) {
+        throw error;
+      }
+    }
   }
   cookieStore.delete(SESSION_COOKIE);
 }
@@ -48,7 +55,15 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
     return null;
   }
 
-  const db = getDb();
+  let db;
+  try {
+    db = getDb();
+  } catch (error) {
+    if (isDatabaseUnavailableError(error)) {
+      return null;
+    }
+    throw error;
+  }
   const session = db
     .prepare("SELECT user_id, expires_at FROM sessions WHERE id = ?")
     .get(token) as { user_id: string; expires_at: string } | undefined;

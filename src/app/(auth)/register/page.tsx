@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
 import { RegisterForm } from "@/components/auth/auth-forms";
+import { getCurrentUser } from "@/lib/auth/session";
 
 export const metadata: Metadata = {
   title: "Sign up",
@@ -16,7 +19,18 @@ export default function RegisterPage() {
         One teacher, one workspace, one subscription. After you verify your
         email, the 14-day free trial starts.
       </p>
-      <RegisterForm />
+      <Suspense fallback={<p className="mt-8 text-sm text-white/70">Loading...</p>}>
+        <RegisterFormGate />
+      </Suspense>
     </section>
   );
+}
+
+async function RegisterFormGate() {
+  const user = await getCurrentUser();
+  if (user) {
+    redirect("/dashboard");
+  }
+
+  return <RegisterForm />;
 }

@@ -37,10 +37,13 @@ Authentication, teacher profiles, classroom records, attendance, grades, and the
 - Classroom, attendance, and grade workflows
 - Remaining modules persist teacher-entered data
 - Profile photos and student photos stored under `data/uploads`
+- Login stays on the form when the teacher database cannot be opened, instead of crashing the page
+- Proxy redirects only page visits, so login and logout server actions can finish
 
 ## Not connected yet
 
 - Supabase cloud database, because no project credentials are configured
+- Hosted production database. The live Vercel site cannot keep the local SQLite file, so cloud login stays unavailable until a real hosted database is connected
 - Outgoing email, so verification and reset links appear in the app
 - Payment checkout, so plans cannot be purchased yet
 - OCR, so Maestro Snap saves teacher-reviewed text only

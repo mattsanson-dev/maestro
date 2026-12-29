@@ -12,6 +12,10 @@ import {
 import { nextTeacherCode } from "@/lib/auth/seed-account";
 import { deletePhotoFile, savePhotoFile } from "@/lib/photos/storage";
 import { getDb, newId, nowIso } from "@/lib/database/client";
+import {
+  DATABASE_UNAVAILABLE_MESSAGE,
+  isDatabaseUnavailableError,
+} from "@/lib/database/errors";
 
 const registerSchema = z.object({
   fullName: z.string().trim().min(2, "Enter your full name."),
@@ -49,7 +53,15 @@ export async function registerAction(
     return { error: parsed.error.issues[0]?.message ?? "Check the form." };
   }
 
-  const db = getDb();
+  let db;
+  try {
+    db = getDb();
+  } catch (error) {
+    if (isDatabaseUnavailableError(error)) {
+      return { error: DATABASE_UNAVAILABLE_MESSAGE };
+    }
+    throw error;
+  }
   const email = parsed.data.email.toLowerCase();
   const existing = db
     .prepare("SELECT id FROM users WHERE email = ?")
@@ -92,7 +104,15 @@ export async function registerAction(
 }
 
 export async function verifyEmailAction(token: string) {
-  const db = getDb();
+  let db;
+  try {
+    db = getDb();
+  } catch (error) {
+    if (isDatabaseUnavailableError(error)) {
+      return { error: DATABASE_UNAVAILABLE_MESSAGE };
+    }
+    throw error;
+  }
   const record = db
     .prepare(
       "SELECT user_id, expires_at FROM email_tokens WHERE token = ? AND purpose = 'verify'",
@@ -121,7 +141,14 @@ export async function verifyEmailAction(token: string) {
     nowIso(),
   );
 
-  await createSession(record.user_id);
+  try {
+    await createSession(record.user_id);
+  } catch (error) {
+    if (isDatabaseUnavailableError(error)) {
+      return { error: DATABASE_UNAVAILABLE_MESSAGE };
+    }
+    throw error;
+  }
   redirect("/classroom");
 }
 
@@ -138,7 +165,15 @@ export async function loginAction(
     return { error: parsed.error.issues[0]?.message ?? "Check the form." };
   }
 
-  const db = getDb();
+  let db;
+  try {
+    db = getDb();
+  } catch (error) {
+    if (isDatabaseUnavailableError(error)) {
+      return { error: DATABASE_UNAVAILABLE_MESSAGE };
+    }
+    throw error;
+  }
   const user = db
     .prepare(
       "SELECT id, password_hash, email_verified FROM users WHERE email = ?",
@@ -155,7 +190,14 @@ export async function loginAction(
     return { error: "Verify your email before logging in." };
   }
 
-  await createSession(user.id);
+  try {
+    await createSession(user.id);
+  } catch (error) {
+    if (isDatabaseUnavailableError(error)) {
+      return { error: DATABASE_UNAVAILABLE_MESSAGE };
+    }
+    throw error;
+  }
   const next = String(formData.get("next") ?? "/dashboard");
   redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/dashboard");
 }
@@ -176,7 +218,15 @@ export async function requestPasswordResetAction(
     return { error: "Enter your email." };
   }
 
-  const db = getDb();
+  let db;
+  try {
+    db = getDb();
+  } catch (error) {
+    if (isDatabaseUnavailableError(error)) {
+      return { error: DATABASE_UNAVAILABLE_MESSAGE };
+    }
+    throw error;
+  }
   const user = db
     .prepare("SELECT id FROM users WHERE email = ?")
     .get(email) as { id: string } | undefined;
@@ -212,7 +262,15 @@ export async function resetPasswordAction(
     return { error: "Use at least 8 characters." };
   }
 
-  const db = getDb();
+  let db;
+  try {
+    db = getDb();
+  } catch (error) {
+    if (isDatabaseUnavailableError(error)) {
+      return { error: DATABASE_UNAVAILABLE_MESSAGE };
+    }
+    throw error;
+  }
   const record = db
     .prepare(
       "SELECT user_id, expires_at FROM email_tokens WHERE token = ? AND purpose = 'reset'",
