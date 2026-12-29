@@ -46,7 +46,7 @@ Authentication, teacher profiles, classroom records, attendance, grades, and the
 ## Not connected yet
 
 - Supabase cloud database, because no project credentials are configured
-- Live Vercel login still needs `DATABASE_URL` on the project and a deploy of the hosted database code
+- Live Vercel login now uses hosted Postgres through `DATABASE_URL`
 - Outgoing email, so verification and reset links appear in the app
 - Payment checkout, so plans cannot be purchased yet
 - OCR, so Maestro Snap saves teacher-reviewed text only
