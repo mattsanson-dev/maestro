@@ -1,0 +1,20 @@
+export type SessionUser = {
+  id: string;
+  email: string;
+  emailVerified: boolean;
+  fullName: string;
+  displayName: string;
+  school: string | null;
+  position: string | null;
+  teachingSubjects: string | null;
+  specialization: string | null;
+  gradeLevels: string | null;
+  contact: string | null;
+  teacherCode: string;
+  photoPath: string | null;
+  timezone: string;
+  createdAt: string;
+  plan: string;
+  subscriptionStatus: string;
+  trialEndsAt: string | null;
+};
