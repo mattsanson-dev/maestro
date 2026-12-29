@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
+import { Eye, EyeOff } from "lucide-react";
 import {
   loginAction,
   registerAction,
@@ -72,6 +73,45 @@ function AuthField({
   );
 }
 
+function PasswordField({
+  label,
+  name,
+  autoComplete,
+}: {
+  label: string;
+  name: string;
+  autoComplete?: string;
+}) {
+  const [visible, setVisible] = useState(false);
+
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={name} className="text-white">
+        {label}
+      </Label>
+      <div className="relative">
+        <Input
+          id={name}
+          name={name}
+          type={visible ? "text" : "password"}
+          required
+          autoComplete={autoComplete}
+          className="h-11 border-white/15 bg-white/5 pr-12 text-white"
+        />
+        <button
+          type="button"
+          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-white/70 transition-colors hover:text-white"
+          onClick={() => setVisible((current) => !current)}
+          aria-label={visible ? "Hide password" : "Show password"}
+          aria-pressed={visible}
+        >
+          {visible ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function RegisterForm() {
   const [state, action, pending] = useActionState(registerAction, initial);
 
@@ -80,14 +120,13 @@ export function RegisterForm() {
       <AuthMessage state={state} />
       <AuthField label="Full name" name="fullName" autoComplete="name" />
       <AuthField label="Email" name="email" type="email" autoComplete="email" />
-      <AuthField
+      <PasswordField
         label="Password"
         name="password"
-        type="password"
         autoComplete="new-password"
       />
       <Button type="submit" variant="mint" size="lg" disabled={pending}>
-        {pending ? "Creating account..." : "Create account"}
+        {pending ? "Creating account..." : "Sign up"}
       </Button>
       <p className="text-sm text-white/70">
         Already have an account?{" "}
@@ -107,10 +146,9 @@ export function LoginForm({ next }: { next?: string }) {
       <AuthMessage state={state} />
       {next ? <input type="hidden" name="next" value={next} /> : null}
       <AuthField label="Email" name="email" type="text" autoComplete="username" />
-      <AuthField
+      <PasswordField
         label="Password"
         name="password"
-        type="password"
         autoComplete="current-password"
       />
       <Button type="submit" variant="mint" size="lg" disabled={pending}>
@@ -122,7 +160,7 @@ export function LoginForm({ next }: { next?: string }) {
         </Link>
         {" · "}
         <Link href="/register" className="text-mint underline">
-          Start free trial
+          Sign up
         </Link>
       </p>
     </form>
@@ -153,10 +191,9 @@ export function ResetPasswordForm({ token }: { token: string }) {
     <form action={action} className="mt-8 grid gap-4">
       <AuthMessage state={state} />
       <input type="hidden" name="token" value={token} />
-      <AuthField
+      <PasswordField
         label="New password"
         name="password"
-        type="password"
         autoComplete="new-password"
       />
       <Button type="submit" variant="mint" size="lg" disabled={pending}>

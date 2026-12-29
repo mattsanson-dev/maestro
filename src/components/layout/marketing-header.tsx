@@ -50,7 +50,7 @@ export function MarketingHeader() {
             href="/register"
             className={cn(buttonVariants({ variant: "mint", size: "lg" }))}
           >
-            Start Your 14-Day Free Trial
+            Sign up
           </Link>
         </div>
         <Sheet open={open} onOpenChange={setOpen}>
@@ -98,7 +98,7 @@ export function MarketingHeader() {
                 onClick={() => setOpen(false)}
                 className={cn(buttonVariants({ variant: "mint", size: "lg" }))}
               >
-                Start Your 14-Day Free Trial
+                Sign up
               </Link>
             </div>
           </SheetContent>

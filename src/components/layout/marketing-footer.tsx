@@ -48,7 +48,7 @@ export function MarketingFooter() {
                 href="/register"
                 className="text-sm text-white/70 transition-colors hover:text-mint"
               >
-                Start free trial
+                Sign up
               </Link>
             </li>
             <li>
