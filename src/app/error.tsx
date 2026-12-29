@@ -1,10 +1,12 @@
 "use client";
 
 export default function ErrorPage({
+  retry,
   reset,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry?: () => void;
+  reset?: () => void;
 }) {
   return (
     <main className="flex min-h-full flex-1 flex-col items-center justify-center bg-background px-4 py-24 text-center">
@@ -20,7 +22,11 @@ export default function ErrorPage({
       </p>
       <button
         type="button"
-        onClick={reset}
+        onClick={() => {
+          retry?.();
+          reset?.();
+          window.location.reload();
+        }}
         className="mt-8 inline-flex h-12 items-center justify-center rounded-lg bg-navy px-6 text-base font-medium text-white"
       >
         Reload

@@ -119,7 +119,7 @@ export function RegisterForm() {
     <form action={action} className="mt-8 grid gap-4">
       <AuthMessage state={state} />
       <AuthField label="Full name" name="fullName" autoComplete="name" />
-      <AuthField label="Email" name="email" type="email" autoComplete="email" />
+      <AuthField label="Email" name="email" type="text" autoComplete="email" />
       <PasswordField
         label="Password"
         name="password"
@@ -176,7 +176,7 @@ export function ForgotPasswordForm() {
   return (
     <form action={action} className="mt-8 grid gap-4">
       <AuthMessage state={state} />
-      <AuthField label="Email" name="email" type="email" autoComplete="email" />
+      <AuthField label="Email" name="email" type="text" autoComplete="email" />
       <Button type="submit" variant="mint" size="lg" disabled={pending}>
         {pending ? "Preparing link..." : "Send reset link"}
       </Button>

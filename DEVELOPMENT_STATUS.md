@@ -37,21 +37,20 @@ Authentication, teacher profiles, classroom records, attendance, grades, and the
 - Live dashboard counts from saved records
 - Classroom, attendance, and grade workflows
 - Remaining modules persist teacher-entered data
-- Profile photos and student photos stored under `data/uploads`
+- Profile photos and student photos stored in the teacher database, with local files kept as a fallback
 - Login stays on the form when the teacher database cannot be opened, instead of crashing the page
 - Proxy redirects only page visits, so login and logout server actions can finish
 - Local development still uses SQLite when `DATABASE_URL` is unset
-- Hosted Postgres login, sessions, and classroom writes work when `DATABASE_URL` is set
+- Hosted Postgres login, sessions, classroom writes, and photo uploads work when `DATABASE_URL` is set
+- Reload recovers a stale page after a new deployment instead of leaving a crashed form action
 
 ## Not connected yet
 
 - Supabase cloud database, because no project credentials are configured
-- Live Vercel login now uses hosted Postgres through `DATABASE_URL`
 - Outgoing email, so verification and reset links appear in the app
 - Payment checkout, so plans cannot be purchased yet
 - OCR, so Maestro Snap saves teacher-reviewed text only
 - Cloud sync / PWA background sync
-- Persistent photo storage on Vercel. Profile and student photos still write to the local filesystem
 
 ## Notes
 

@@ -223,7 +223,7 @@ export async function deleteStudentAction(studentId: string) {
     return;
   }
 
-  deletePhotoFile(student.photo_path);
+  await deletePhotoFile(student.photo_path);
   await db.run("DELETE FROM students WHERE id = ? AND user_id = ?", [
     studentId,
     user.id,
@@ -259,7 +259,7 @@ export async function updateStudentPhotoAction(
     }
 
     if (student.photo_path && student.photo_path !== saved.path) {
-      deletePhotoFile(student.photo_path);
+      await deletePhotoFile(student.photo_path);
     }
 
     await db.run(
@@ -284,7 +284,7 @@ export async function removeStudentPhotoAction(studentId: string) {
     return;
   }
 
-  deletePhotoFile(student.photo_path);
+  await deletePhotoFile(student.photo_path);
   await db.run(
     "UPDATE students SET photo_path = NULL WHERE id = ? AND user_id = ?",
     [studentId, user.id],

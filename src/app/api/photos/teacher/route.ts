@@ -7,7 +7,7 @@ export async function GET() {
     return new Response("Not found", { status: 404 });
   }
 
-  const photo = readPhotoFile(user.photoPath);
+  const photo = await readPhotoFile(user.photoPath);
   if (!photo) {
     return new Response("Not found", { status: 404 });
   }

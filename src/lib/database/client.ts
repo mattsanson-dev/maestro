@@ -366,6 +366,15 @@ const SCHEMA_SQL = `
       created_at TEXT NOT NULL,
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
+
+    CREATE TABLE IF NOT EXISTS photo_files (
+      path TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      content_type TEXT NOT NULL,
+      data TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
 `;
 
 function migrateSqlite(db: DatabaseSync) {

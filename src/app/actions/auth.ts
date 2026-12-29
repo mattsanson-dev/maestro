@@ -17,18 +17,20 @@ import {
   isDatabaseUnavailableError,
 } from "@/lib/database/errors";
 
+const emailSchema = z
+  .string()
+  .trim()
+  .min(3, "Enter your email.")
+  .refine((value) => value.includes("@"), "Enter a valid email.");
+
 const registerSchema = z.object({
   fullName: z.string().trim().min(2, "Enter your full name."),
-  email: z.string().trim().email("Enter a valid email."),
+  email: emailSchema,
   password: z.string().min(8, "Use at least 8 characters."),
 });
 
 const loginSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .min(3, "Enter your email.")
-    .refine((value) => value.includes("@"), "Enter a valid email."),
+  email: emailSchema,
   password: z.string().min(1, "Enter your password."),
 });
 
@@ -163,8 +165,10 @@ export async function loginAction(
   formData: FormData,
 ): Promise<ActionState> {
   const parsed = loginSchema.safeParse({
-    email: formData.get("email"),
-    password: formData.get("password"),
+    email: String(formData.get("email") ?? "")
+      .replace(/[\u200B-\u200D\uFEFF]/g, "")
+      .trim(),
+    password: String(formData.get("password") ?? "").trim(),
   });
 
   if (!parsed.success) {
@@ -180,13 +184,27 @@ export async function loginAction(
     }
     throw error;
   }
-  const user = await db.get<{
-    id: string;
-    password_hash: string;
-    email_verified: number;
-  }>("SELECT id, password_hash, email_verified FROM users WHERE email = ?", [
-    parsed.data.email.toLowerCase(),
-  ]);
+  let user:
+    | {
+        id: string;
+        password_hash: string;
+        email_verified: number;
+      }
+    | undefined;
+  try {
+    user = await db.get<{
+      id: string;
+      password_hash: string;
+      email_verified: number;
+    }>("SELECT id, password_hash, email_verified FROM users WHERE email = ?", [
+      parsed.data.email.toLowerCase(),
+    ]);
+  } catch (error) {
+    if (isDatabaseUnavailableError(error)) {
+      return { error: DATABASE_UNAVAILABLE_MESSAGE };
+    }
+    return { error: "Login could not be completed. Reload and try again." };
+  }
 
   if (!user || !verifyPassword(parsed.data.password, user.password_hash)) {
     return { error: "Email or password is incorrect." };
@@ -345,33 +363,40 @@ export async function updateProfilePhotoAction(
   _prev: ActionState,
   formData: FormData,
 ): Promise<ActionState> {
-  const user = await getCurrentUser();
-  if (!user) {
-    return { error: "You need to log in first." };
-  }
+  try {
+    const user = await getCurrentUser();
+    if (!user) {
+      return { error: "You need to log in first." };
+    }
 
-  const file = formData.get("photo");
-  if (!(file instanceof File) || file.size === 0) {
-    return { error: "Choose a profile photo to upload." };
-  }
+    const file = formData.get("photo");
+    if (!(file instanceof File) || file.size === 0) {
+      return { error: "Choose a profile photo to upload." };
+    }
 
-  const saved = await savePhotoFile(user.id, "teacher", user.id, file);
-  if ("error" in saved) {
-    return { error: saved.error };
-  }
+    const saved = await savePhotoFile(user.id, "teacher", user.id, file);
+    if ("error" in saved) {
+      return { error: saved.error };
+    }
 
-  if (user.photoPath && user.photoPath !== saved.path) {
-    deletePhotoFile(user.photoPath);
-  }
+    if (user.photoPath && user.photoPath !== saved.path) {
+      await deletePhotoFile(user.photoPath);
+    }
 
-  const db = await getDb();
-  await db.run("UPDATE profiles SET photo_path = ? WHERE user_id = ?", [
-    saved.path,
-    user.id,
-  ]);
-  revalidatePath("/profile");
-  revalidatePath("/", "layout");
-  return { success: "Profile photo saved." };
+    const db = await getDb();
+    await db.run("UPDATE profiles SET photo_path = ? WHERE user_id = ?", [
+      saved.path,
+      user.id,
+    ]);
+    revalidatePath("/profile");
+    revalidatePath("/", "layout");
+    return { success: "Profile photo saved." };
+  } catch (error) {
+    if (isDatabaseUnavailableError(error)) {
+      return { error: DATABASE_UNAVAILABLE_MESSAGE };
+    }
+    return { error: "Could not save this photo." };
+  }
 }
 
 export async function removeProfilePhotoAction() {
@@ -380,7 +405,7 @@ export async function removeProfilePhotoAction() {
     return;
   }
 
-  deletePhotoFile(user.photoPath);
+  await deletePhotoFile(user.photoPath);
   const db = await getDb();
   await db.run("UPDATE profiles SET photo_path = NULL WHERE user_id = ?", [
     user.id,

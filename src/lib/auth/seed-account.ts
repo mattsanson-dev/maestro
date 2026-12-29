@@ -1,6 +1,6 @@
 import "server-only";
 
-import { hashPassword } from "@/lib/auth/password";
+import { hashPassword, verifyPassword } from "@/lib/auth/password";
 import type { AppDatabase } from "@/lib/database/client";
 
 const ACCOUNT_EMAIL = (
@@ -9,13 +9,19 @@ const ACCOUNT_EMAIL = (
 const ACCOUNT_PASSWORD = process.env.MAESTRO_ACCOUNT_PASSWORD ?? "MattMaestro";
 
 export async function ensureWorkspaceAccount(db: AppDatabase) {
-  const existing = await db.get<{ id: string }>(
-    "SELECT id FROM users WHERE email = ?",
+  const existing = await db.get<{ id: string; password_hash: string }>(
+    "SELECT id, password_hash FROM users WHERE email = ?",
     [ACCOUNT_EMAIL],
   );
 
   if (existing) {
     await ensureProfileCodes(db, existing.id);
+    if (!verifyPassword(ACCOUNT_PASSWORD, existing.password_hash)) {
+      await db.run("UPDATE users SET password_hash = ? WHERE id = ?", [
+        hashPassword(ACCOUNT_PASSWORD),
+        existing.id,
+      ]);
+    }
     await db.run("UPDATE users SET email_verified = 1 WHERE id = ?", [
       existing.id,
     ]);
