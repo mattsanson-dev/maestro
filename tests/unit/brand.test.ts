@@ -15,7 +15,8 @@ describe("brand identity", () => {
 
   it("publishes the required subscription prices", () => {
     expect(SUBSCRIPTION_PLANS.trial.pricePhp).toBe(0);
-    expect(SUBSCRIPTION_PLANS.basic.pricePhp).toBe(199);
-    expect(SUBSCRIPTION_PLANS.plus.pricePhp).toBe(299);
+    expect(SUBSCRIPTION_PLANS.trial.studentSlots).toBe(50);
+    expect(SUBSCRIPTION_PLANS.teacher.pricePhp).toBe(299);
+    expect(SUBSCRIPTION_PLANS.teacher.studentSlots).toBe(50);
   });
 });

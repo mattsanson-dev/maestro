@@ -20,6 +20,8 @@ import { ActionForm } from "@/components/workspace/action-form";
 import { PersonAvatar } from "@/components/workspace/person-avatar";
 import { Button } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth/session";
+import { CAPACITY_FULL_MESSAGE } from "@/lib/billing/catalog";
+import { getTeacherCapacity } from "@/lib/billing/student-capacity-service";
 import {
   listClasses,
   listStudentFilterOptions,
@@ -60,6 +62,7 @@ async function ClassroomContent({
   }>;
 }) {
   const user = await requireUser();
+  const capacity = await getTeacherCapacity(user.id);
   const filters = await searchParams;
   const subjects = await listSubjects(user.id);
   const classes = await listClasses(user.id);
@@ -96,6 +99,23 @@ async function ClassroomContent({
         title="My Classroom"
         description="Create subjects, classes, and students. Everything here is saved to your workspace."
       />
+      <section className="maestro-card p-5">
+        <p className="text-sm text-muted-foreground">Current Student Capacity</p>
+        <p className="mt-1 text-2xl font-semibold text-navy">
+          {capacity.usedSlots} / {capacity.totalCapacity} Students
+        </p>
+        {capacity.atLimit ? (
+          <p className="mt-3 text-sm text-navy">{CAPACITY_FULL_MESSAGE}</p>
+        ) : capacity.atEightyPercent ? (
+          <p className="mt-3 text-sm text-navy">
+            You are using {capacity.usedSlots} of {capacity.totalCapacity} student
+            slots.
+          </p>
+        ) : null}
+        <Link href="/subscription" className="mt-3 inline-block text-sm text-navy underline">
+          Get More Student Slots
+        </Link>
+      </section>
       <div className="grid gap-6 xl:grid-cols-3">
         <section className="maestro-card p-5">
           <h2 className="text-lg font-semibold text-navy">Subjects</h2>
@@ -154,6 +174,11 @@ async function ClassroomContent({
         </section>
         <section className="maestro-card p-5">
           <h2 className="text-lg font-semibold text-navy">Add student</h2>
+          {capacity.atLimit ? (
+            <p className="mt-3 text-sm text-muted-foreground">
+              {CAPACITY_FULL_MESSAGE}
+            </p>
+          ) : (
           <ActionForm action={createStudentAction} submitLabel="Add student" className="mt-4 grid gap-4">
             <TextField id="studentFullName" label="Full name" name="fullName" required />
             <TextField
@@ -195,6 +220,7 @@ async function ClassroomContent({
             <TextField id="studentContact" label="Contact" name="contact" />
             <AreaField id="studentNotes" label="Notes" name="notes" />
           </ActionForm>
+          )}
         </section>
       </div>
       <section className="maestro-card p-5">

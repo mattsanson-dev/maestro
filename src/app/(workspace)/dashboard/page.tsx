@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { PageHeader } from "@/components/shared/page-header";
 import { buttonVariants } from "@/components/ui/button";
 import { requireUser } from "@/lib/auth/session";
+import { getTeacherCapacity } from "@/lib/billing/student-capacity-service";
 import {
   dashboardStats,
   listEvents,
@@ -27,6 +28,7 @@ export default function DashboardPage() {
 async function DashboardContent() {
   const user = await requireUser();
   const stats = await dashboardStats(user.id);
+  const capacity = await getTeacherCapacity(user.id);
   const events = (await listEvents(user.id)).slice(0, 5);
   const lessons = (await listLessons(user.id)).slice(0, 5);
   const notifications = (await listNotifications(user.id)).slice(0, 4);
@@ -45,7 +47,11 @@ async function DashboardContent() {
         }
       />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Students" value={stats.students} href="/classroom" />
+        <StatCard
+          label="Students"
+          value={`${capacity.usedSlots} / ${capacity.totalCapacity}`}
+          href="/classroom"
+        />
         <StatCard label="Subjects" value={stats.subjects} href="/classroom" />
         <StatCard label="Classes" value={stats.classes} href="/classroom" />
         <StatCard
@@ -96,7 +102,7 @@ function StatCard({
   href,
 }: {
   label: string;
-  value: number;
+  value: number | string;
   href: string;
 }) {
   return (

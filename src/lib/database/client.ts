@@ -15,7 +15,7 @@ export type SqlValue = string | number | null;
 export type AppDatabase = {
   get<T>(sql: string, params?: SqlValue[]): Promise<T | undefined>;
   all<T>(sql: string, params?: SqlValue[]): Promise<T[]>;
-  run(sql: string, params?: SqlValue[]): Promise<void>;
+  run(sql: string, params?: SqlValue[]): Promise<number>;
   exec(sql: string): Promise<void>;
 };
 
@@ -79,7 +79,8 @@ function openSqlite(): AppDatabase {
       return sqlite.prepare(sql).all(...params) as T[];
     },
     async run(sql: string, params: SqlValue[] = []) {
-      sqlite.prepare(sql).run(...params);
+      const result = sqlite.prepare(sql).run(...params);
+      return Number(result.changes ?? 0);
     },
     async exec(sql: string) {
       sqlite.exec(sql);
@@ -99,7 +100,8 @@ function openPostgres(connectionString: string): AppDatabase {
       return (await sql.query(toPostgresSql(query), params)) as T[];
     },
     async run(query: string, params: SqlValue[] = []) {
-      await sql.query(toPostgresSql(query), params);
+      const rows = (await sql.query(toPostgresSql(query), params)) as unknown[];
+      return Array.isArray(rows) ? rows.length : 0;
     },
     async exec(query: string) {
       const statements = query
@@ -375,6 +377,74 @@ const SCHEMA_SQL = `
       created_at TEXT NOT NULL,
       FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
     );
+
+    CREATE TABLE IF NOT EXISTS subscription_items (
+      id TEXT PRIMARY KEY,
+      subscription_id TEXT NOT NULL,
+      user_id TEXT NOT NULL,
+      item_type TEXT NOT NULL,
+      package_size INTEGER NOT NULL DEFAULT 0,
+      unit_price INTEGER NOT NULL,
+      quantity INTEGER NOT NULL DEFAULT 1,
+      status TEXT NOT NULL,
+      billing_period_start TEXT,
+      billing_period_end TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS capacity_addons (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      subscription_item_id TEXT,
+      package_id TEXT NOT NULL,
+      package_size INTEGER NOT NULL,
+      monthly_price INTEGER NOT NULL,
+      status TEXT NOT NULL,
+      purchased_at TEXT,
+      effective_at TEXT,
+      renewal_date TEXT,
+      cancellation_requested_at TEXT,
+      expires_at TEXT,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS capacity_purchases (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL,
+      subscription_id TEXT NOT NULL,
+      addon_id TEXT,
+      package_id TEXT NOT NULL,
+      payment_reference TEXT,
+      payment_provider TEXT,
+      amount INTEGER NOT NULL,
+      currency TEXT NOT NULL DEFAULT 'PHP',
+      payment_status TEXT NOT NULL,
+      proration_amount INTEGER NOT NULL DEFAULT 0,
+      idempotency_key TEXT NOT NULL UNIQUE,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+
+    CREATE TABLE IF NOT EXISTS payment_webhook_events (
+      id TEXT PRIMARY KEY,
+      provider_event_id TEXT NOT NULL UNIQUE,
+      event_type TEXT NOT NULL,
+      processing_status TEXT NOT NULL,
+      processed_at TEXT,
+      created_at TEXT NOT NULL
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_capacity_addons_user
+      ON capacity_addons (user_id, status);
+    CREATE INDEX IF NOT EXISTS idx_capacity_purchases_user
+      ON capacity_purchases (user_id, created_at);
+    CREATE INDEX IF NOT EXISTS idx_students_user_archived
+      ON students (user_id, archived);
 `;
 
 function migrateSqlite(db: DatabaseSync) {
@@ -386,6 +456,10 @@ function migrateSqlite(db: DatabaseSync) {
   addSqliteColumn(db, "students", "section", "TEXT");
   addSqliteColumn(db, "students", "age", "INTEGER");
   addSqliteColumn(db, "students", "enrollment_date", "TEXT");
+  addSqliteColumn(db, "subscriptions", "billing_period_start", "TEXT");
+  addSqliteColumn(db, "subscriptions", "billing_period_end", "TEXT");
+  addSqliteColumn(db, "subscriptions", "payment_status", "TEXT");
+  addSqliteColumn(db, "notifications", "event_key", "TEXT");
 }
 
 async function migratePostgres(db: AppDatabase) {
@@ -397,6 +471,10 @@ async function migratePostgres(db: AppDatabase) {
   await addPostgresColumn(db, "students", "section", "TEXT");
   await addPostgresColumn(db, "students", "age", "INTEGER");
   await addPostgresColumn(db, "students", "enrollment_date", "TEXT");
+  await addPostgresColumn(db, "subscriptions", "billing_period_start", "TEXT");
+  await addPostgresColumn(db, "subscriptions", "billing_period_end", "TEXT");
+  await addPostgresColumn(db, "subscriptions", "payment_status", "TEXT");
+  await addPostgresColumn(db, "notifications", "event_key", "TEXT");
 }
 
 function addSqliteColumn(

@@ -126,7 +126,7 @@ export const WORKSPACE_NAV: NavItem[] = [
   {
     href: "/subscription",
     label: "Subscription",
-    description: "Review your plan, trial, and payments.",
+    description: "Review your plan, student capacity, and payments.",
     icon: WalletCards,
     group: "personal",
   },

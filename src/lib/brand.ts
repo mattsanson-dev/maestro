@@ -22,17 +22,13 @@ export const SUBSCRIPTION_PLANS = {
     name: "14-Day Free Trial",
     pricePhp: 0,
     period: "14 days",
+    studentSlots: 50,
   },
-  basic: {
-    id: "basic",
-    name: "Basic",
-    pricePhp: 199,
-    period: "month",
-  },
-  plus: {
-    id: "plus",
-    name: "Plus",
+  teacher: {
+    id: "teacher",
+    name: "Teacher",
     pricePhp: 299,
     period: "month",
+    studentSlots: 50,
   },
 } as const;

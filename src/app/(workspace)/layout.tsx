@@ -49,7 +49,7 @@ async function WorkspaceChrome({ children }: { children: ReactNode }) {
           {user.subscriptionStatus === "expired" ? (
             <p className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-navy">
               Your trial has ended. You can still view your records. Renew from
-              Subscription to edit again.
+              Subscription & Student Capacity to edit again.
             </p>
           ) : null}
           {children}

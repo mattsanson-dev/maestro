@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { canEdit, requireUser } from "@/lib/auth/session";
 import { nextStudentCode } from "@/lib/auth/seed-account";
+import { insertStudentWithinCapacity } from "@/lib/billing/student-capacity-service";
 import { getDb, newId, nowIso } from "@/lib/database/client";
 import { deletePhotoFile, savePhotoFile } from "@/lib/photos/storage";
 
@@ -108,31 +109,25 @@ export async function createStudentAction(
     const studentCode =
       String(formData.get("studentCode") ?? "").trim() ||
       (await nextStudentCode(db, user.id));
-    await db.run(
-      `INSERT INTO students (
-        id, user_id, student_code, full_name, gender, birthday,
-        guardian_name, guardian_contact, contact, notes, grade_level,
-        section, age, enrollment_date, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [
-        studentId,
-        user.id,
-        studentCode,
-        fullName,
-        String(formData.get("gender") ?? "").trim() || null,
-        String(formData.get("birthday") ?? "").trim() || null,
-        String(formData.get("guardianName") ?? "").trim() || null,
+    await insertStudentWithinCapacity({
+      userId: user.id,
+      studentId,
+      studentCode,
+      fullName,
+      gender: String(formData.get("gender") ?? "").trim() || null,
+      birthday: String(formData.get("birthday") ?? "").trim() || null,
+      guardianName: String(formData.get("guardianName") ?? "").trim() || null,
+      guardianContact:
         String(formData.get("guardianContact") ?? "").trim() || null,
-        String(formData.get("contact") ?? "").trim() || null,
-        String(formData.get("notes") ?? "").trim() || null,
-        String(formData.get("gradeLevel") ?? "").trim() || null,
-        String(formData.get("section") ?? "").trim() || null,
-        parseOptionalInt(formData.get("age")),
+      contact: String(formData.get("contact") ?? "").trim() || null,
+      notes: String(formData.get("notes") ?? "").trim() || null,
+      gradeLevel: String(formData.get("gradeLevel") ?? "").trim() || null,
+      section: String(formData.get("section") ?? "").trim() || null,
+      age: parseOptionalInt(formData.get("age")),
+      enrollmentDate:
         String(formData.get("enrollmentDate") ?? "").trim() ||
-          nowIso().slice(0, 10),
-        nowIso(),
-      ],
-    );
+        nowIso().slice(0, 10),
+    });
 
     const classId = String(formData.get("classId") ?? "");
     if (classId) {

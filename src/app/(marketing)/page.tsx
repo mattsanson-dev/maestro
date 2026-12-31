@@ -203,9 +203,9 @@ export default function HomePage() {
             tone="dark"
             eyebrow="Pricing"
             title="One teacher. One workspace. One subscription."
-            description="Start with a 14-day free trial. You are never charged separately per subject, class, or student."
+            description="Start with a 14-day free trial. The teacher subscription includes 50 student slots."
           />
-          <div className="mt-12 grid gap-5 lg:grid-cols-3">
+          <div className="mt-12 grid gap-5 lg:grid-cols-2">
             <article className="maestro-panel flex flex-col p-6">
               <Badge className="bg-white/10 text-white">Trial</Badge>
               <h3 className="mt-4 text-2xl font-semibold">
@@ -215,41 +215,24 @@ export default function HomePage() {
                 {`PHP ${SUBSCRIPTION_PLANS.trial.pricePhp}`}
               </p>
               <p className="mt-2 text-sm text-white/65">
-                Full workspace access for 14 days.
+                Full workspace access for 14 days, with 50 student slots.
               </p>
-            </article>
-            <article className="maestro-panel flex flex-col p-6">
-              <Badge className="bg-white/10 text-white">Basic</Badge>
-              <h3 className="mt-4 text-2xl font-semibold">
-                {SUBSCRIPTION_PLANS.basic.name}
-              </h3>
-              <p className="mt-3 text-4xl font-semibold">
-                {`PHP ${SUBSCRIPTION_PLANS.basic.pricePhp}`}
-                <span className="text-base font-medium text-white/55">
-                  /month
-                </span>
-              </p>
-              <ul className="mt-5 space-y-2 text-sm text-white/70">
-                <li>Dashboard, classroom, and students</li>
-                <li>Attendance and gradebook</li>
-                <li>Calendar, notifications, and basic reports</li>
-              </ul>
             </article>
             <article className="maestro-panel maestro-glow flex flex-col border-mint/30 p-6">
-              <Badge className="bg-mint text-navy">Plus</Badge>
+              <Badge className="bg-mint text-navy">Teacher</Badge>
               <h3 className="mt-4 text-2xl font-semibold">
-                {SUBSCRIPTION_PLANS.plus.name}
+                {SUBSCRIPTION_PLANS.teacher.name}
               </h3>
               <p className="mt-3 text-4xl font-semibold">
-                {`PHP ${SUBSCRIPTION_PLANS.plus.pricePhp}`}
+                {`PHP ${SUBSCRIPTION_PLANS.teacher.pricePhp}`}
                 <span className="text-base font-medium text-white/55">
                   /month
                 </span>
               </p>
               <ul className="mt-5 space-y-2 text-sm text-white/70">
-                <li>Everything in Basic</li>
-                <li>Maestro Snap and Maestro Docs</li>
-                <li>Advanced assessments and reports</li>
+                <li>50 student slots included</li>
+                <li>Classroom, attendance, gradebook, and reports</li>
+                <li>Optional monthly capacity add-ons</li>
               </ul>
             </article>
           </div>

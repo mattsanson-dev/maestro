@@ -25,13 +25,13 @@ const FAQ_ITEMS = [
     value: "trial",
     question: "Is there a free trial?",
     answer:
-      "Yes. Every teacher can start with a 14-day free trial. After the trial, Basic is PHP 199 per month and Plus is PHP 299 per month.",
+      "Yes. Every teacher can start with a 14-day free trial that includes 50 student slots. After the trial, the teacher subscription is PHP 299 per month.",
   },
   {
     value: "plans",
-    question: "What is the difference between Basic and Plus?",
+    question: "Can I add more than 50 students?",
     answer:
-      "Basic includes the dashboard, classroom, attendance, gradebook, calendar, notifications, and basic reports. Plus adds Maestro Snap, advanced assessments, Maestro Docs, advanced reports, and premium productivity tools.",
+      "Yes. Additional monthly packages add 25 slots for PHP 99, 50 slots for PHP 179, or 100 slots for PHP 299.",
   },
   {
     value: "phone",

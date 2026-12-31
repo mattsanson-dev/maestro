@@ -5,8 +5,8 @@ Philosophy: SIMPLE BY DESIGN.
 
 ## Current phase
 
-**Working local workspace with account profiles and student photos.**  
-Authentication, teacher profiles, classroom records, attendance, grades, and the remaining teacher modules save real data.
+**Working local workspace with student capacity and honest subscription billing.**  
+Authentication, teacher profiles, classroom records, attendance, grades, and the remaining teacher modules save real data. Student capacity is calculated on the server. Payment checkout is still not connected.
 
 ## Completed
 
@@ -30,6 +30,9 @@ Authentication, teacher profiles, classroom records, attendance, grades, and the
 - Individual teacher profiles with photo upload
 - Student profiles with search, filters, and 5 MB photo upload
 - Account-based data isolation for each teacher workspace
+- Teacher subscription at PHP 299/month with 50 base student slots
+- Capacity add-on packages: +25 for PHP 99, +50 for PHP 179, +100 for PHP 299
+- Server-side capacity, proration, add-on cancellation, and enrollment limits
 
 ## Working now
 
@@ -43,15 +46,20 @@ Authentication, teacher profiles, classroom records, attendance, grades, and the
 - Local development still uses SQLite when `DATABASE_URL` is unset
 - Hosted Postgres login, sessions, classroom writes, and photo uploads work when `DATABASE_URL` is set
 - Reload recovers a stale page after a new deployment instead of leaving a crashed form action
+- New teachers start with a 14-day trial and 50 student slots
+- Adding a student is blocked when the current capacity is full
+- Subscription & Student Capacity shows live slot counts, package prices, and purchase history
+- Confirming an add-on purchase does not increase capacity unless a payment is verified
 
 ## Not connected yet
 
 - Supabase cloud database, because no project credentials are configured
 - Outgoing email, so verification and reset links appear in the app
-- Payment checkout, so plans cannot be purchased yet
+- Payment checkout, so plans and capacity add-ons cannot be purchased yet
 - OCR, so Maestro Snap saves teacher-reviewed text only
 - Cloud sync / PWA background sync
+- Student portal, teacher QR enrollment, and an admin dashboard, which are not part of the current teacher workspace
 
 ## Notes
 
-Missing grades are never treated as zero. Payments and OCR are not simulated. Docker/Supabase is not required for the current local workspace. Authentication is structured around hashed passwords and session cookies so a hosted provider can replace the local store later. The live site cannot keep the local SQLite file, so production login uses hosted Postgres through `DATABASE_URL`.
+Missing grades are never treated as zero. Payments and OCR are not simulated. Docker/Supabase is not required for the current local workspace. Authentication is structured around hashed passwords and session cookies so a hosted provider can replace the local store later. The live site cannot keep the local SQLite file, so production login uses hosted Postgres through `DATABASE_URL`. Capacity add-ons stay inactive until a configured payment provider verifies the payment. Existing student records are kept if capacity later falls below the current student count.
